@@ -1,0 +1,1 @@
+"""Zakati backend application package."""

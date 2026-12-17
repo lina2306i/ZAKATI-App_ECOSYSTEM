@@ -1,0 +1,18 @@
+---
+description: Règles produit et techniques Zakati (moteur, pays, éthique)
+globs:
+  - backend/**/*
+  - frontend/**/*
+  - rules/**/*
+alwaysApply: true
+---
+
+# Zakati — règles Cursor
+
+- Ne jamais coder un pays / nisab / taux en dur : lire les profils JSON (Zakati API CDN ou `rules/`).
+- Le package `backend/app/zakat_engine/` reste une fonction pure : aucun import FastAPI, SQLAlchemy session, Redis ou HTTP.
+- Tout résultat de calcul doit inclure une explication (règle, autorité, nisab, déductions, montant, date) et l'avertissement « ne remplace pas un mufti ».
+- Les champs religieux non validés restent `to_validate` — ne jamais inventer une fatwa.
+- Aucune décision finale de distribution asnaf sans validation explicite de l'utilisateur.
+- Préférer des tests unitaires pour le moteur avant d'étendre l'API.
+- Branches : `feat/US-xxx-…` · Commits Conventional Commits · PR avec `Closes #n`.

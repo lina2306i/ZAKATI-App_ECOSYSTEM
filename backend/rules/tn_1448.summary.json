@@ -1,0 +1,11 @@
+{
+  "country_code": "TN",
+  "hijri_year": 1448,
+  "currency": "TND",
+  "nisab_cash": 34369.356,
+  "nisab_gold_grams": 85,
+  "nisab_silver_grams": 595,
+  "percentage_rate": 2.5,
+  "source_cdn": "https://lina2306i.github.io/zakati-api/data/1448/tn.json",
+  "note": "Summary mirror for local docs/tests. Prefer live CDN at runtime."
+}
