@@ -44,10 +44,10 @@ def upgrade() -> None:
         name="audit_action",
     )
 
-    user_role.create(op.get_bind(), checkfirst=True)
-    flux_type.create(op.get_bind(), checkfirst=True)
-    asset_type.create(op.get_bind(), checkfirst=True)
-    audit_action.create(op.get_bind(), checkfirst=True)
+    #user_role.create(op.get_bind(), checkfirst=True)
+    #flux_type.create(op.get_bind(), checkfirst=True)
+    #asset_type.create(op.get_bind(), checkfirst=True)
+    #audit_action.create(op.get_bind(), checkfirst=True)
 
     op.create_table(
         "users",

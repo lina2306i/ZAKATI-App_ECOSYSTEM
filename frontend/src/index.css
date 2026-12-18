@@ -2,7 +2,75 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
-  font-family: "Segoe UI", "Noto Sans", sans-serif;
+:root {
+  --z-primary: #0E4C31;
+  --z-primary-hover: #0A3A25;
+  --z-active: #12805C;
+  --z-gold: #C29827;
+  --z-gold-text: #8A6A1C;
+  --z-bg: #FAF7F0;
+  --z-surface: #FFFFFF;
+  --z-border: #E4DFD3;
+  --z-ink: #14231F;
+  --z-muted: #4A5A55;
+  --z-warn: #B7791F;
+  --z-error: #B42318;
+  --z-radius: 6px;
+  --z-motion: 200ms ease-out;
+}
+
+@layer base {
+  html {
+    background-color: var(--z-bg);
+    color: var(--z-ink);
+    font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+    line-height: 1.5;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--z-bg);
+    color: var(--z-ink);
+    text-align: start;
+  }
+
+  h1, h2, h3, h4 {
+    line-height: 1.2;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--z-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.z-grid-bg {
+  background-color: var(--z-bg);
+  background-image:
+    linear-gradient(to right, rgba(14, 76, 49, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 76, 49, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.z-zellige-corner {
+  background-image: url("/brand/zellige-tile.svg");
+  background-repeat: repeat;
+  background-size: 64px 64px;
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

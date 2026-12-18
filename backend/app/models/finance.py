@@ -20,7 +20,10 @@ class RevenuDepense(Base):
     utilisateur_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    type_flux: Mapped[FluxType] = mapped_column(Enum(FluxType, name="flux_type"), nullable=False)
+    type_flux: Mapped[FluxType] = mapped_column(
+        Enum(FluxType, name="flux_type", values_callable=lambda obj: [e.value for e in obj]),
+        nullable=False,
+    )
     montant: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
     categorie: Mapped[str] = mapped_column(String(100), nullable=False)
     est_deductible: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

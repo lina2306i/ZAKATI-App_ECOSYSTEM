@@ -1,0 +1,64 @@
+---
+description: Identité visuelle Zakati (couleurs, typographie, composants, RTL, ton). À appliquer à toute UI.
+globs: frontend/**/*.{ts,tsx,css,html}
+alwaysApply: false
+---
+
+# Règles de marque Zakati
+
+Référence complète : `docs/brand-style.md`. En cas de doute, ce fichier prime sur tes habitudes de style.
+
+## Positionnement
+Fintech éthique et épurée, ossature architecturale. Sobre, rassurant, lisible. Les chiffres passent avant la décoration.
+
+## Couleurs (jetons uniquement, jamais de hex en dur dans les composants)
+- Primaire `--z-primary #0E4C31` · survol `--z-primary-hover #0A3A25` · actif/validé `--z-active #12805C`
+- Or `--z-gold #C29827` : **traits, icônes, repères du nisab, badges uniquement**. Texte doré : `--z-gold-text #8A6A1C`.
+- Fond `--z-bg #FAF7F0` (crème **uni**, pas de dégradé) · cartes `--z-surface #FFFFFF` · bordures `--z-border #E4DFD3`
+- Texte `--z-ink #14231F` · secondaire `--z-muted #4A5A55` · attention `--z-warn` · erreur `--z-error`
+- Un état n'est jamais exprimé par la couleur seule : ajouter icône ou libellé.
+
+## Typographie
+- Interface et titres : IBM Plex Sans · chiffres : IBM Plex Mono ou `font-variant-numeric: tabular-nums` · arabe : IBM Plex Sans Arabic.
+- Polices installées en local via `@fontsource/*` (aucun appel à Google Fonts).
+- Tous les montants et nombres : `tabular-nums`. Montants en TND avec **3 décimales** (`Intl.NumberFormat`).
+
+## Formes et composants
+- Grille de 8 px. Rayon **6 px maximum**. Bordure de 1 px. Pas d'ombre lourde.
+- Boutons : hauteur ≥ 44 px. Principal = fond primaire, texte blanc.
+- Focus visible : anneau émeraude de 2 px sur tout élément interactif.
+- Cartes : blanc, bordure fine, zellige discret en coin.
+- Tout écran qui affiche un calcul : règle appliquée, autorité, nisab (repère doré), déductions, taux, montant, source (lien), date, **avertissement légal**.
+- Règle `to_validate` : badge d'attention (`--z-warn`) + hypothèses affichées. Ne jamais la présenter comme certaine.
+
+## Zellige et icônes
+- Motif zellige : opacité **4 à 6 %**, jamais derrière un chiffre, un champ ou un texte courant.
+- Icônes : trait de **1,5 px** (Lucide). Émeraude = valider/activer ; or = nisab, seuils, conformité, source officielle.
+
+## Animations
+- 150 à 250 ms, `ease-out`, uniquement sur jauges du nisab, répartition des asnaf et mise à jour des totaux.
+- Aucun mouvement continu. Respecter `prefers-reduced-motion`.
+
+## Langues et RTL
+- Français (défaut), arabe (RTL), anglais. Aucun texte en dur : fichiers de traduction.
+- Propriétés CSS logiques et classes Tailwind `ms-*`, `me-*`, `ps-*`, `pe-*`, `text-start`, variante `rtl:`. Jamais `ml-*`, `mr-*`, `left-*`, `right-*` pour de la mise en page.
+- Icônes directionnelles inversées en RTL.
+
+## Ton de voix
+- Pédagogue et accessible (dominant) ; précis avec source et date (en appui) ; discret pour les alertes (« Un point à vérifier » plutôt que « Erreur détectée »).
+- Avertissement légal unique, à réutiliser tel quel :
+  - FR : « Estimation d'aide à la décision. Elle ne remplace pas l'avis d'une institution de zakat ou d'un mufti. »
+  - EN : “Decision-support estimate. It does not replace the opinion of a zakat institution or a mufti.”
+- Signature (texte fixé, à reprendre tel quel, sans variante inventée) :
+  - FR : « Votre Zakat, sourcée et au juste seuil : De l'estimation rigoureuse à l'orientation éthique. »
+  - EN : “Your Zakat, sourced and at the exact threshold: from rigorous estimation to ethical guidance.”
+  - Courte (EN) : “Sourced Zakat · Ethical guidance.”
+
+## Logo
+- Principal : `public/brand/logo-primary.*` (connexion, accueil, PDF). Compact : `public/brand/logo-compact.*` (navbar, favicon).
+- Ne jamais modifier les couleurs, ajouter une ombre, étirer ou faire pivoter le logo. Zone de protection : 2 × le diamètre du point doré.
+
+## Avant de proposer du code UI
+1. Utiliser les jetons et composants existants (`Button`, `Card`, `Input`, `Alert`, `Badge`).
+2. Vérifier contraste AA, focus, RTL, chiffres tabulaires.
+3. Ne pas inventer de nouvelle couleur, police ou ombre.

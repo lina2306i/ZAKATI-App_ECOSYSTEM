@@ -1,9 +1,15 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
+import AuthSplitShell from "../components/AuthSplitShell";
+import Alert from "../components/ui/Alert";
+import Button from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { useI18n } from "../i18n/I18nContext";
 
 export default function Login() {
   const { login } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,41 +31,37 @@ export default function Login() {
   };
 
   return (
-    <section className="mx-auto max-w-md space-y-6">
-      <h1 className="text-3xl font-semibold text-emerald-950">Connexion</h1>
-      <form onSubmit={onSubmit} className="space-y-4 rounded-xl bg-white/80 p-6 shadow-sm">
-        <label className="block space-y-1 text-sm">
-          <span>E-mail</span>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-md border border-stone-300 px-3 py-2"
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>Mot de passe</span>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-md border border-stone-300 px-3 py-2"
-          />
-        </label>
-        {error ? <p className="text-sm text-red-700">{error}</p> : null}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-md bg-emerald-900 px-4 py-2 text-white disabled:opacity-60"
-        >
-          {loading ? "Connexion…" : "Se connecter"}
-        </button>
+    <AuthSplitShell title={t.auth.loginTitle} subtitle={t.auth.loginSubtitle}>
+      <form onSubmit={onSubmit} className="space-y-4">
+        <Input
+          label={t.auth.email}
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <Input
+          label={t.auth.password}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {error ? <Alert variant="error">{error}</Alert> : null}
+        <Button type="submit" disabled={loading} className="w-full">
+          {loading ? t.auth.submittingLogin : t.auth.submitLogin}
+        </Button>
       </form>
-      <p className="text-sm text-stone-600">
-        Pas encore de compte ? <Link to="/register">S&apos;inscrire</Link>
+      <p className="mt-6 text-center text-sm text-muted">
+        {t.auth.noAccount}{" "}
+        <Link to="/register" className="font-medium text-primary underline underline-offset-4">
+          {t.auth.goRegister}
+        </Link>
       </p>
-    </section>
+    </AuthSplitShell>
   );
 }

@@ -56,6 +56,18 @@ export const api = {
     request("/me/profile", { method: "PUT", body: JSON.stringify(body) }),
   deleteAccount: () => request("/me", { method: "DELETE" }),
   countries: () => request("/countries"),
+  listIncomes: () => request("/incomes"),
+  createIncome: (body) => request("/incomes", { method: "POST", body: JSON.stringify(body) }),
+  deleteIncome: (id) => request(`/incomes/${id}`, { method: "DELETE" }),
+  listExpenses: (params = "") => request(`/expenses${params ? `?${params}` : ""}`),
+  createExpense: (body) => request("/expenses", { method: "POST", body: JSON.stringify(body) }),
+  deleteExpense: (id) => request(`/expenses/${id}`, { method: "DELETE" }),
+  listDebts: () => request("/debts"),
+  createDebt: (body) => request("/debts", { method: "POST", body: JSON.stringify(body) }),
+  deleteDebt: (id) => request(`/debts/${id}`, { method: "DELETE" }),
+  listAssets: () => request("/assets"),
+  createAsset: (body) => request("/assets", { method: "POST", body: JSON.stringify(body) }),
+  deleteAsset: (id) => request(`/assets/${id}`, { method: "DELETE" }),
 };
 
 export function saveTokens(tokens) {

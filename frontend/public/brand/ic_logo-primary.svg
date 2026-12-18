@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Zakati emblem">
+  <!-- Clearspace >= 2x gold dot diameter (dot r=3 => diameter=6, padding >= 8 around 48x48 emblem) -->
+  <g stroke="#0E4C31" stroke-width="2" stroke-linejoin="miter" stroke-linecap="square">
+    <!-- 8-point Rub el Hizb / Zellige octagonal star -->
+    <rect x="14" y="14" width="36" height="36"/>
+    <rect x="14" y="14" width="36" height="36" transform="rotate(45 32 32)"/>
+    <!-- Architectural balance beam & pillar -->
+    <line x1="32" y1="22" x2="32" y2="42"/>
+    <line x1="23" y1="27" x2="41" y2="27"/>
+    <line x1="26" y1="42" x2="38" y2="42"/>
+  </g>
+  <!-- Gold Nisab / balance point -->
+  <circle cx="32" cy="21" r="2.75" fill="#C29827"/>
+</svg>

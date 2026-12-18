@@ -23,7 +23,10 @@ class Actif(Base):
     utilisateur_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    type_actif: Mapped[AssetType] = mapped_column(Enum(AssetType, name="asset_type"), nullable=False)
+    type_actif: Mapped[AssetType] = mapped_column(
+        Enum(AssetType, name="asset_type", values_callable=lambda obj: [e.value for e in obj]),
+        nullable=False,
+    )
     precision_sous_type: Mapped[str | None] = mapped_column(String(120), nullable=True)
     quantite_ou_poids: Mapped[Decimal | None] = mapped_column(Numeric(14, 3), nullable=True)
     unite: Mapped[str | None] = mapped_column(String(20), nullable=True)  # g, TND, unit…
