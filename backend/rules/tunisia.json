@@ -1,0 +1,29 @@
+{
+  "country_code": "TN",
+  "country_name_fr": "Tunisie",
+  "country_name_en": "Tunisia",
+  "hijri_year": 1448,
+  "authority": "Diwan de l'Ifta — Tunisie",
+  "school": "Malékite",
+  "currency": "TND",
+  "nisab_gold_grams": 85,
+  "nisab_silver_grams": 595,
+  "nisab_cash": 34369.356,
+  "percentage_rate": 2.5,
+  "hawl_days": 354,
+  "jewelry_worn_rule": "to_validate",
+  "jewelry_uruf_grams": null,
+  "debts_deductible_rule": "to_validate",
+  "last_updated": "2026-10-16",
+  "note_maj": "Données extraites du site officiel du Diwan de l'Ifta (octobre 2026). Vérifier une éventuelle mise à jour de décembre 2026 via Zakati API.",
+  "sources": [
+    {
+      "label": "Diwan de l'Ifta — Nisab Zakat al-Mal 1448 H",
+      "url": "https://www.tunisiatv.tn/ar/article/6a34072c35f27da20948b973/%D9%86%D8%B5%D8%A7%D8%A8-%D8%B2%D9%83%D8%A7%D8%A9-%D8%A7%D9%84%D9%85%D8%A7%D9%84-%D9%84%D9%84%D8%B9%D8%A7%D9%85-%D8%A7%D9%84%D9%87%D8%AC%D8%B1%D9%8A-1448-34369356-%D8%AF%D9%8A%D9%86%D8%A7%D8%B1%D8%A7"
+    },
+    {
+      "label": "Zakati API CDN (1448 / TN)",
+      "url": "https://lina2306i.github.io/zakati-api/data/1448/tn.json"
+    }
+  ]
+}

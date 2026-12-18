@@ -24,7 +24,7 @@ export default function Login() {
       await login(email, password);
       navigate("/profile");
     } catch (err) {
-      setError(err.message || "Connexion impossible.");
+      setError(err.message || t.auth.loginError);
     } finally {
       setLoading(false);
     }

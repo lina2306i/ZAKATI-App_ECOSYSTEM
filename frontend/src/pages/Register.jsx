@@ -8,7 +8,7 @@ import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { useI18n } from "../i18n/I18nContext";
-import { CURRENCIES_BY_COUNTRY } from "../i18n/translations";
+import { ALL_CURRENCIES } from "../i18n/translations";
 
 export default function Register() {
   const { register } = useAuth();
@@ -33,7 +33,7 @@ export default function Register() {
   const countryOptions = countries.length
     ? countries
     : [{ code: "TN", name_fr: "Tunisie", name_en: "Tunisia", currency: "TND" }];
-  const currencyOptions = CURRENCIES_BY_COUNTRY[form.pays_residence] || CURRENCIES_BY_COUNTRY.TN;
+  const currencyOptions = ALL_CURRENCIES;
 
   const update = (key) => (event) => {
     const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
@@ -54,7 +54,7 @@ export default function Register() {
       await register(form);
       navigate("/profile");
     } catch (err) {
-      setError(err.message || "Inscription impossible.");
+      setError(err.message || t.auth.registerError);
     } finally {
       setLoading(false);
     }

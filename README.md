@@ -49,9 +49,9 @@ pytest -q
 
 ```text
 backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
-frontend/         React + Tailwind (squelette Sprint 0)
-docs/             Règles Tunisie, cas de référence, modèle de données
-backend/rules/    Miroirs locaux des profils pays (CDN = source)
+| frontend/         React + Vite + Tailwind + Design System Zakati (FR/AR/EN) |
+| docs/             Règles Tunisie, cas de référence, modèle de données, brand-style.md |
+| backend/rules/    Profils pays JSON (`tunisia.json`, miroirs CDN Zakati API) |
 .cursor/rules/    Conventions pour Cursor
 ```
 
@@ -67,10 +67,22 @@ backend/rules/    Miroirs locaux des profils pays (CDN = source)
 ## Sprint 1 livré
 
 - `POST /auth/register|login|refresh`, `GET /auth/me`
-- `GET/PUT /me/profile`, `DELETE /me`, `GET /countries`
+- `GET/PUT /me/profile`, `DELETE /me`, `GET /countries` (8 pays Zakati API : TN, MY, MA, DZ, EG, SA, AE, ID)
 - RBAC (`user` / `admin` / `expert`) + journal d'audit
-- Frontend : inscription, connexion, profil, routes protégées
+- Frontend : design system Zakati, polices IBM Plex locales, i18n FR/AR (RTL)/EN, multi-devises
 
-## Suite — Sprint 2
+## Sprint 2 livré
 
-Saisie financière et actifs (issues `sprint-2`).
+- CRUD `/incomes`, `/expenses` (filtres période/catégorie), `/debts`, `/assets` (`cash`, `bank`, `savings`, `gold_stored`, `gold_worn`, `silver`)
+- Conversion automatique des carats en grammes d'or pur
+- Interface `/finances` avec onglets et jauge de complétion
+
+## Sprint 3 livré
+
+- `ZakatiApiClient` (`app/services/zakati_api_client.py`) avec cache Redis + repli miroir local
+- Profil JSON `backend/rules/tunisia.json` avec champs `to_validate` et sources officielles
+- Moteur pur `zakat_engine` (`calculate`, `resolve_gold_price_per_gram`, hawl, bijoux portés, dettes, scénarios)
+
+## Suite — Sprint 4
+
+API de calcul `/zakat/calculate`, explication détaillée, export PDF et dashboard (issues `sprint-4`).

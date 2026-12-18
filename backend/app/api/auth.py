@@ -24,7 +24,7 @@ from app.services.audit import write_audit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-ALLOWED_COUNTRIES = {"TN"}
+ALLOWED_COUNTRIES = {"TN", "MY", "MA", "DZ", "EG", "SA", "AE", "ID"}
 
 
 def _token_response(user: User) -> TokenResponse:
@@ -47,7 +47,7 @@ async def register(
     if country not in ALLOWED_COUNTRIES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Seul le profil Tunisie (TN) est disponible pour le MVP.",
+            detail="Pays non pris en charge par Zakati API.",
         )
 
     existing = await db.execute(select(User).where(User.email == payload.email.lower()))

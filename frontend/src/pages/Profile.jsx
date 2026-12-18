@@ -18,8 +18,8 @@ import Card from "../components/ui/Card";
 import { Input, Select } from "../components/ui/Input";
 import { useI18n } from "../i18n/I18nContext";
 import {
+  ALL_CURRENCIES,
   AUTHORITIES_BY_COUNTRY,
-  CURRENCIES_BY_COUNTRY,
   REGIONS_BY_COUNTRY,
 } from "../i18n/translations";
 
@@ -84,7 +84,7 @@ export default function Profile() {
       setMessage(t.profile.savedMsg);
       setIsEditing(false);
     } catch (err) {
-      setError(err.message || "Mise à jour impossible.");
+      setError(err.message || t.profile.updateError);
     } finally {
       setLoading(false);
     }
@@ -98,7 +98,7 @@ export default function Profile() {
       logout();
       navigate("/");
     } catch (err) {
-      setError(err.message || "Suppression impossible.");
+      setError(err.message || t.profile.deleteError);
       setLoading(false);
     }
   };
@@ -109,7 +109,7 @@ export default function Profile() {
     ? countries
     : [{ code: "TN", name_fr: "Tunisie", name_en: "Tunisia" }];
   const regionOptions = REGIONS_BY_COUNTRY[form.pays_residence] || REGIONS_BY_COUNTRY.TN;
-  const currencyOptions = CURRENCIES_BY_COUNTRY[form.pays_residence] || CURRENCIES_BY_COUNTRY.TN;
+  const currencyOptions = ALL_CURRENCIES;
   const authorityOptions = AUTHORITIES_BY_COUNTRY[form.pays_residence] || AUTHORITIES_BY_COUNTRY.TN;
 
   const consentDateFormatted = user.date_consentement

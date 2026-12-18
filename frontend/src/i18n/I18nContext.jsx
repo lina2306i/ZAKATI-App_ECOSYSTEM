@@ -15,13 +15,14 @@ export function I18nProvider({ children }) {
 
   const value = useMemo(() => {
     const dict = translations[lang] || translations.fr;
-    const formatTnd = (amount) => {
+    const formatMoney = (amount, currency = "TND") => {
       const locale = lang === "en" ? "en-TN" : "fr-TN";
+      const decimals = currency === "TND" ? 3 : 2;
       return new Intl.NumberFormat(`${locale}-u-nu-latn`, {
         style: "currency",
-        currency: "TND",
-        minimumFractionDigits: 3,
-        maximumFractionDigits: 3,
+        currency: currency || "TND",
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
       }).format(amount);
     };
 
@@ -30,7 +31,8 @@ export function I18nProvider({ children }) {
       dir: lang === "ar" ? "rtl" : "ltr",
       setLang,
       t: dict,
-      formatTnd,
+      formatTnd: (amount) => formatMoney(amount, "TND"),
+      formatMoney,
     };
   }, [lang]);
 

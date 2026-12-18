@@ -1,6 +1,7 @@
 import { Coins, Plus, Trash2, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import { useAuth } from "../AuthContext";
 import Alert from "../components/ui/Alert";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
@@ -11,7 +12,9 @@ import { useI18n } from "../i18n/I18nContext";
 const TODAY = new Date().toISOString().slice(0, 10);
 
 export default function Finances() {
-  const { t, formatTnd } = useI18n();
+  const { user } = useAuth();
+  const { t, formatMoney } = useI18n();
+  const userCurrency = user?.devise_preferee || "TND";
   const [tab, setTab] = useState("incomes");
   const [incomes, setIncomes] = useState([]);
   const [expenses, setExpenses] = useState([]);
@@ -52,9 +55,9 @@ export default function Finances() {
       setDebts(deb);
       setAssets(ass);
     } catch (err) {
-      setError(err.message || "Chargement impossible.");
+      setError(err.message || t.finances.loadError);
     }
-  }, []);
+  }, [t.finances.loadError]);
 
   useEffect(() => {
     loadAll();
@@ -73,9 +76,12 @@ export default function Finances() {
     }
   };
 
-  const completedSections = [incomes.length > 0, expenses.length > 0, debts.length > 0, assets.length > 0].filter(
-    Boolean
-  ).length;
+  const completedSections = [
+    incomes.length > 0,
+    expenses.length > 0,
+    debts.length > 0,
+    assets.length > 0,
+  ].filter(Boolean).length;
   const completionPct = Math.round((completedSections / 4) * 100);
 
   const onCreateFlux = async (e) => {
@@ -112,7 +118,7 @@ export default function Finances() {
       setMessage(t.finances.savedMsg);
       await loadAll();
     } catch (err) {
-      setError(err.message || "Enregistrement impossible.");
+      setError(err.message || t.finances.saveError);
     } finally {
       setLoading(false);
     }
@@ -130,7 +136,7 @@ export default function Finances() {
         type_actif: assetForm.type_actif,
         precision_sous_type: isMetal ? assetForm.precision_sous_type : null,
         quantite_ou_poids: isMetal ? assetForm.quantite_ou_poids : null,
-        unite: isMetal ? "g" : "TND",
+        unite: isMetal ? "g" : userCurrency,
         valeur_monetaire: assetForm.valeur_monetaire ? assetForm.valeur_monetaire : null,
         soumis_uruf: assetForm.type_actif === "gold_worn" ? true : assetForm.soumis_uruf,
         date_acquisition: assetForm.date_acquisition || null,
@@ -139,7 +145,7 @@ export default function Finances() {
       setMessage(t.finances.savedMsg);
       await loadAll();
     } catch (err) {
-      setError(err.message || "Enregistrement impossible.");
+      setError(err.message || t.finances.saveError);
     } finally {
       setLoading(false);
     }
@@ -153,7 +159,7 @@ export default function Finances() {
       if (tab === "debts") await api.deleteDebt(id);
       await loadAll();
     } catch (err) {
-      setError(err.message || "Suppression impossible.");
+      setError(err.message || t.finances.deleteError);
     }
   };
 
@@ -163,11 +169,12 @@ export default function Finances() {
       await api.deleteAsset(id);
       await loadAll();
     } catch (err) {
-      setError(err.message || "Suppression impossible.");
+      setError(err.message || t.finances.deleteError);
     }
   };
 
   const activeRows = tab === "incomes" ? incomes : tab === "expenses" ? expenses : debts;
+  const currentCategoryOptions = t.finances.options[tab] || {};
 
   return (
     <div className="space-y-6">
@@ -226,33 +233,15 @@ export default function Finances() {
                 value={fluxForm.categorie}
                 onChange={(e) => setFluxForm((p) => ({ ...p, categorie: e.target.value }))}
               >
-                {tab === "incomes" ? (
-                  <>
-                    <option value="salaire">Salaire</option>
-                    <option value="primes">Primes</option>
-                    <option value="freelance">Freelance</option>
-                    <option value="passif">Revenus passifs</option>
-                    <option value="autre">Autre</option>
-                  </>
-                ) : tab === "expenses" ? (
-                  <>
-                    <option value="loyer">Loyer</option>
-                    <option value="alimentation">Alimentation</option>
-                    <option value="transport">Transport</option>
-                    <option value="sante">Santé</option>
-                    <option value="education">Éducation</option>
-                    <option value="autre">Autre</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="court_terme">Court terme</option>
-                    <option value="long_terme">Long terme</option>
-                  </>
-                )}
+                {Object.entries(currentCategoryOptions).map(([val, label]) => (
+                  <option key={val} value={val}>
+                    {label}
+                  </option>
+                ))}
               </Select>
 
               <Input
-                label={t.finances.amount}
+                label={`${t.finances.amount} (${userCurrency})`}
                 name="montant"
                 type="number"
                 step="0.001"
@@ -320,12 +309,11 @@ export default function Finances() {
                 value={assetForm.type_actif}
                 onChange={(e) => setAssetForm((p) => ({ ...p, type_actif: e.target.value }))}
               >
-                <option value="cash">Liquidités (cash)</option>
-                <option value="bank">Compte bancaire (bank)</option>
-                <option value="savings">Épargne (savings)</option>
-                <option value="gold_stored">Or conservé (gold_stored)</option>
-                <option value="gold_worn">Bijoux en or portés (gold_worn)</option>
-                <option value="silver">Argent métal (silver)</option>
+                {Object.entries(t.finances.options.assets).map(([val, label]) => (
+                  <option key={val} value={val}>
+                    {label}
+                  </option>
+                ))}
               </Select>
 
               {isMetal ? (
@@ -352,21 +340,21 @@ export default function Finances() {
                   >
                     {assetForm.type_actif === "silver" ? (
                       <>
-                        <option value="999">999 (99,9%)</option>
-                        <option value="925">925 (92,5%)</option>
+                        <option value="999">999 (99.9%)</option>
+                        <option value="925">925 (92.5%)</option>
                       </>
                     ) : (
                       <>
                         <option value="24K">24K (100%)</option>
-                        <option value="22K">22K (91,67%)</option>
-                        <option value="21K">21K (87,5%)</option>
+                        <option value="22K">22K (91.67%)</option>
+                        <option value="21K">21K (87.5%)</option>
                         <option value="18K">18K (75%)</option>
-                        <option value="14K">14K (58,33%)</option>
+                        <option value="14K">14K (58.33%)</option>
                       </>
                     )}
                   </Select>
                   <Input
-                    label={t.finances.monetaryValue}
+                    label={`${t.finances.monetaryValue} (${userCurrency})`}
                     name="valeur_monetaire"
                     type="number"
                     step="0.001"
@@ -379,7 +367,7 @@ export default function Finances() {
                 </>
               ) : (
                 <Input
-                  label={t.finances.monetaryValue}
+                  label={`${t.finances.monetaryValue} (${userCurrency})`}
                   name="valeur_monetaire"
                   type="number"
                   step="0.001"
@@ -420,8 +408,12 @@ export default function Finances() {
                   <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="neutral">{row.categorie}</Badge>
-                        {row.est_deductible ? <Badge variant="gold">hawl / déductible</Badge> : null}
+                        <Badge variant="neutral">
+                          {currentCategoryOptions[row.categorie] || row.categorie}
+                        </Badge>
+                        {row.est_deductible ? (
+                          <Badge variant="gold">{t.finances.deductibleBadge}</Badge>
+                        ) : null}
                         <span className="font-mono text-xs text-muted tabular-nums">
                           {row.date_operation}
                         </span>
@@ -430,7 +422,7 @@ export default function Finances() {
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="font-mono text-sm font-semibold text-ink tabular-nums">
-                        {formatTnd(Number(row.montant))}
+                        {formatMoney(Number(row.montant), userCurrency)}
                       </span>
                       <Button
                         variant="ghost"
@@ -452,7 +444,9 @@ export default function Finances() {
                 <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="gold">{item.type_actif}</Badge>
+                      <Badge variant="gold">
+                        {t.finances.options.assets[item.type_actif] || item.type_actif}
+                      </Badge>
                       {item.precision_sous_type ? (
                         <Badge variant="neutral">{item.precision_sous_type}</Badge>
                       ) : null}
@@ -472,7 +466,7 @@ export default function Finances() {
                     <span className="font-mono text-sm font-semibold text-ink tabular-nums">
                       {item.quantite_ou_poids
                         ? `${item.quantite_ou_poids} ${item.unite || "g"}`
-                        : formatTnd(Number(item.valeur_monetaire || 0))}
+                        : formatMoney(Number(item.valeur_monetaire || 0), item.unite || userCurrency)}
                     </span>
                     <Button
                       variant="ghost"
