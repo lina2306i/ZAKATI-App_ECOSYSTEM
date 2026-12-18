@@ -1,0 +1,77 @@
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+
+function authHeaders() {
+  const token = localStorage.getItem("zakati_access_token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function request(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+      ...(options.headers || {}),
+    },
+  });
+
+  let data = null;
+  const text = await response.text();
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { detail: text };
+    }
+  }
+
+  if (!response.ok) {
+    const detail = data?.detail;
+    const message =
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+          : "Une erreur est survenue.";
+    const error = new Error(message);
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+  return data;
+}
+
+export const api = {
+  register: (body) =>
+    request("/auth/register", { method: "POST", body: JSON.stringify(body) }),
+  login: (body) => request("/auth/login", { method: "POST", body: JSON.stringify(body) }),
+  refresh: (refresh_token) =>
+    request("/auth/refresh", {
+      method: "POST",
+      body: JSON.stringify({ refresh_token }),
+    }),
+  me: () => request("/auth/me"),
+  getProfile: () => request("/me/profile"),
+  updateProfile: (body) =>
+    request("/me/profile", { method: "PUT", body: JSON.stringify(body) }),
+  deleteAccount: () => request("/me", { method: "DELETE" }),
+  countries: () => request("/countries"),
+};
+
+export function saveTokens(tokens) {
+  localStorage.setItem("zakati_access_token", tokens.access_token);
+  localStorage.setItem("zakati_refresh_token", tokens.refresh_token);
+  localStorage.setItem("zakati_user_email", tokens.email);
+  localStorage.setItem("zakati_user_role", tokens.role);
+}
+
+export function clearTokens() {
+  localStorage.removeItem("zakati_access_token");
+  localStorage.removeItem("zakati_refresh_token");
+  localStorage.removeItem("zakati_user_email");
+  localStorage.removeItem("zakati_user_role");
+}
+
+export function isAuthenticated() {
+  return Boolean(localStorage.getItem("zakati_access_token"));
+}

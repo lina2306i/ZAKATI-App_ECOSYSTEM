@@ -64,6 +64,13 @@ backend/rules/    Miroirs locaux des profils pays (CDN = source)
 - Docs règles Tunisie + cas de référence
 - CI GitHub Actions (ruff, pytest, frontend build)
 
-## Suite — Sprint 1
+## Sprint 1 livré
 
-Authentification JWT, profil pays, RBAC, squelette UI auth (issues `sprint-1`).
+- `POST /auth/register|login|refresh`, `GET /auth/me`
+- `GET/PUT /me/profile`, `DELETE /me`, `GET /countries`
+- RBAC (`user` / `admin` / `expert`) + journal d'audit
+- Frontend : inscription, connexion, profil, routes protégées
+
+## Suite — Sprint 2
+
+Saisie financière et actifs (issues `sprint-2`).
