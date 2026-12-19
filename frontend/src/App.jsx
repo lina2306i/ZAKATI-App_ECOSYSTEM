@@ -3,11 +3,13 @@ import { AuthProvider } from "./AuthContext";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { I18nProvider } from "./i18n/I18nContext";
+import Dashboard from "./pages/Dashboard";
 import Finances from "./pages/Finances";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
 import Register from "./pages/Register";
+import ZakatResult from "./pages/ZakatResult";
 
 export default function App() {
   return (
@@ -28,10 +30,26 @@ export default function App() {
                 }
               />
               <Route
+                path="dashboard"
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="finances"
                 element={
                   <ProtectedRoute>
                     <Finances />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="zakat"
+                element={
+                  <ProtectedRoute>
+                    <ZakatResult />
                   </ProtectedRoute>
                 }
               />

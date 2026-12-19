@@ -68,6 +68,25 @@ export const api = {
   listAssets: () => request("/assets"),
   createAsset: (body) => request("/assets", { method: "POST", body: JSON.stringify(body) }),
   deleteAsset: (id) => request(`/assets/${id}`, { method: "DELETE" }),
+  calculateZakat: (body = {}) =>
+    request("/zakat/calculate", { method: "POST", body: JSON.stringify(body) }),
+  zakatHistory: () => request("/zakat/history"),
+  downloadZakatPdf: async (calcId) => {
+    const response = await fetch(`${API_BASE}/zakat/history/${calcId}/pdf`, {
+      headers: authHeaders(),
+    });
+    if (!response.ok) throw new Error("Export PDF impossible.");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `zakati-${calcId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  dashboardSummary: () => request("/zakat/dashboard/summary"),
 };
 
 export function saveTokens(tokens) {

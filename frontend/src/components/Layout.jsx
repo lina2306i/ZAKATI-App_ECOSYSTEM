@@ -56,8 +56,14 @@ export default function Layout() {
             <nav className="flex flex-wrap items-center gap-2" aria-label="Navigation">
               {user ? (
                 <>
+                  <NavLink className={navLinkClass} to="/dashboard">
+                    {t.nav.dashboard}
+                  </NavLink>
                   <NavLink className={navLinkClass} to="/finances">
                     {t.nav.finances}
+                  </NavLink>
+                  <NavLink className={navLinkClass} to="/zakat">
+                    {t.nav.zakat}
                   </NavLink>
                   <NavLink className={navLinkClass} to="/profile">
                     {t.nav.profile}

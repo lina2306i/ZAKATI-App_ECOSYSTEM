@@ -8,6 +8,7 @@ from app.api.auth import router as auth_router
 from app.api.finance import router as finance_router
 from app.api.health import router as health_router
 from app.api.profile import router as profile_router
+from app.api.zakat import router as zakat_router
 from app.core.config import get_settings
 
 
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(profile_router)
     app.include_router(finance_router)
     app.include_router(assets_router)
+    app.include_router(zakat_router)
     return app
 
 
