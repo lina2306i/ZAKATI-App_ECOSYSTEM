@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import client_meta, get_current_user
+from app.core.rate_limit import limit_auth_requests
 from app.core.security import (
     REFRESH_TOKEN_TYPE,
     create_access_token,
@@ -37,7 +38,12 @@ def _token_response(user: User) -> TokenResponse:
     )
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_auth_requests)],
+)
 async def register(
     payload: RegisterRequest,
     request: Request,
@@ -86,7 +92,11 @@ async def register(
     return _token_response(user)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(limit_auth_requests)],
+)
 async def login(
     payload: LoginRequest,
     request: Request,

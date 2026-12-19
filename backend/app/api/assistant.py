@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user
+from app.core.rate_limit import limit_assistant_requests
 from app.models import User
 from app.services.rag_service import answer_question, get_knowledge_index
 
@@ -18,7 +19,7 @@ async def list_knowledge_sources(_user: User = Depends(get_current_user)) -> dic
     return {"documents": index.list_documents(), "chunks_count": len(index.chunks)}
 
 
-@router.post("/ask")
+@router.post("/ask", dependencies=[Depends(limit_assistant_requests)])
 async def ask_assistant(
     payload: AskRequest,
     _user: User = Depends(get_current_user),

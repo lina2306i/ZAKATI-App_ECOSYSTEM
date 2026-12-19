@@ -97,6 +97,13 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
 - Base documentaire RAG indexée (`backend/knowledge/*.md`) et assistant sourcé `POST /assistant/ask` avec appel de fonction vers `zakat_engine`
 - Frontend : pages `/asnaf` et `/assistant` (FR/EN/AR)
 
-## Suite — Sprint 6
+## Sprint 6 livré (MVP complet)
 
-Sécurité, tests E2E, déploiement et démo finale (issues `sprint-6`).
+- **Sécurité (`US-032`)** : en-têtes HTTP de sécurité, rate limiting sur `/auth/*` et `/assistant/ask`, `.github/dependabot.yml`, [docs/securite-owasp.md](./docs/securite-owasp.md)
+- **Déploiement & Supervision (`US-033`)** : [docker-compose.prod.yml](./docker-compose.prod.yml), sauvegarde PostgreSQL (`scripts/backup_db.ps1`), job Docker CI, [docs/deploiement.md](./docs/deploiement.md)
+- **Tests E2E (`US-034`)** : `backend/tests/test_e2e_demo_journey.py` couvrant tout le parcours de soutenance
+- **Documentation & Démo (`US-035`)** : [docs/demo-guide.md](./docs/demo-guide.md)
+
+## Hors MVP (Icebox / Sprints 7+)
+
+Dashboards administrateur, institutions, OCR, notifications, intégration bancaire, site vitrine complet (`US-036` à `US-059`).
