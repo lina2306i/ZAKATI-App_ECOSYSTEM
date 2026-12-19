@@ -83,6 +83,9 @@ class Sprint5FakeSession:
         if isinstance(obj, RepartitionAsnaf):
             self.allocations.append(obj)
 
+    async def flush(self):
+        return None
+
     async def commit(self):
         return None
 

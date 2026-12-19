@@ -125,10 +125,32 @@ class SaveAllocationsRequest(BaseModel):
         return self
 
 
-@router.get("", response_model=list[AsnafCategoryOut])
-async def list_asnaf_categories(db: AsyncSession = Depends(get_db)) -> list[AsnafCategoryOut]:
+async def _ensure_asnaf_seeded(db: AsyncSession) -> list[CategorieAsnaf]:
     res = await db.execute(select(CategorieAsnaf).order_by(CategorieAsnaf.id.asc()))
     rows = list(res.scalars().all())
+    if len(rows) == 8:
+        return rows
+    existing_ids = {r.id for r in rows}
+    for c in CANONICAL_ASNAF:
+        if c["id"] not in existing_ids:
+            db.add(
+                CategorieAsnaf(
+                    id=c["id"],
+                    code_arabe=c["code_arabe"],
+                    libelle_fr=c["libelle_fr"],
+                    libelle_en=c["libelle_en"],
+                    description=c["description"],
+                )
+            )
+    await db.flush()
+    await db.commit()
+    res2 = await db.execute(select(CategorieAsnaf).order_by(CategorieAsnaf.id.asc()))
+    return list(res2.scalars().all())
+
+
+@router.get("", response_model=list[AsnafCategoryOut])
+async def list_asnaf_categories(db: AsyncSession = Depends(get_db)) -> list[AsnafCategoryOut]:
+    rows = await _ensure_asnaf_seeded(db)
     if len(rows) == 8:
         return [
             AsnafCategoryOut(
@@ -195,6 +217,8 @@ async def save_asnaf_allocations(
     calc = calc_res.scalar_one_or_none()
     if calc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Calcul introuvable.")
+
+    await _ensure_asnaf_seeded(db)
 
     await db.execute(
         delete(RepartitionAsnaf).where(RepartitionAsnaf.calcul_id == payload.calcul_id)

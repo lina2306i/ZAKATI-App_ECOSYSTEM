@@ -332,6 +332,18 @@ export const translations = {
       savedMsg: "Répartition validée et enregistrée.",
       noCalcHint: "Effectuez d'abord un calcul sur la page Calcul Zakat pour enregistrer une répartition.",
       totalLabel: "Total attribué",
+      proposalDisclaimer:
+        "Proposition indicative d'aide à l'orientation. Aucune distribution n'est décidée sans votre validation explicite. (Sourate At-Tawbah 9:60)",
+      categories: {
+        1: { name: "Al-Fuqara (Les pauvres)", desc: "Personnes ne disposant pas de ressources suffisantes pour couvrir leurs besoins essentiels." },
+        2: { name: "Al-Masakin (Les nécessiteux)", desc: "Personnes en situation de précarité dont les revenus restent insuffisants." },
+        3: { name: "Al-Amilina Alayha (Collecteurs)", desc: "Personnes ou institutions mandatées pour la collecte et la distribution de la Zakat." },
+        4: { name: "Al-Mu'allafati Qulubuhum (Cœurs à rallier)", desc: "Personnes soutenues pour consolider la cohésion et l'entraide." },
+        5: { name: "Fi al-Riqab (Libération)", desc: "Actions d'émancipation et de libération de personnes contraintes." },
+        6: { name: "Al-Gharimin (Endettés insolvables)", desc: "Personnes accablées par des dettes licites qu'elles ne peuvent rembourser." },
+        7: { name: "Fi Sabilillah (Intérêt général)", desc: "Œuvres d'utilité publique et d'intérêt collectif conformes à l'éthique islamique." },
+        8: { name: "Ibn al-Sabil (Voyageurs en détresse)", desc: "Voyageurs isolés privés de ressources loin de leur foyer." },
+      },
     },
     assistant: {
       title: "Assistant FAQ sourcé & Calcul",
@@ -571,6 +583,18 @@ export const translations = {
       savedMsg: "Allocation validated and saved.",
       noCalcHint: "Run a calculation on the Zakat Result page first to save an allocation.",
       totalLabel: "Total allocated",
+      proposalDisclaimer:
+        "Indicative guidance suggestion only. No distribution is decided without your explicit validation. (Surah At-Tawbah 9:60)",
+      categories: {
+        1: { name: "Al-Fuqara (The poor)", desc: "Persons without sufficient means to cover their essential needs." },
+        2: { name: "Al-Masakin (The needy)", desc: "Persons in hardship whose income remains insufficient." },
+        3: { name: "Al-Amilina Alayha (Administrators)", desc: "Persons or institutions mandated to collect and distribute Zakat." },
+        4: { name: "Al-Mu'allafati Qulubuhum (Hearts to reconcile)", desc: "Persons supported to strengthen cohesion and mutual aid." },
+        5: { name: "Fi al-Riqab (Freeing captives)", desc: "Emancipation and liberation causes." },
+        6: { name: "Al-Gharimin (Insolvent debtors)", desc: "Persons burdened by lawful debts they cannot repay." },
+        7: { name: "Fi Sabilillah (In the cause of God)", desc: "Public-interest and community welfare initiatives." },
+        8: { name: "Ibn al-Sabil (Stranded travelers)", desc: "Travelers cut off from resources away from home." },
+      },
     },
     assistant: {
       title: "Sourced FAQ & Engine Assistant",
@@ -810,6 +834,18 @@ export const translations = {
       savedMsg: "تم تأكيد التوزيع وحفظه.",
       noCalcHint: "أجرِ حساباً أولاً في صفحة حساب الزكاة لحفظ التوزيع.",
       totalLabel: "المجموع الموزّع",
+      proposalDisclaimer:
+        "اقتراح استرشادي للمساعدة على التوجيه. لا يتم اعتماد أي توزيع دون موافقتك الصريحة. (سورة التوبة 9:60)",
+      categories: {
+        1: { name: "الفقراء", desc: "من لا يملكون ما يكفي لسدّ حاجاتهم الأساسية." },
+        2: { name: "المساكين", desc: "من يواجهون ضائقة مالية ولا يكفي دخلهم لمعيشتهم." },
+        3: { name: "العاملون عليها", desc: "المكلفون بجمع الزكاة وتنظيم توزيعها." },
+        4: { name: "المؤلفة قلوبهم", desc: "من يُستمالون لتعزيز التضامن والتآلف." },
+        5: { name: "في الرقاب", desc: "تحرير الرقاب وفكّ الأسرى." },
+        6: { name: "الغارمون", desc: "المثقلون بديون مشروعة يعجزون عن سدادها." },
+        7: { name: "في سبيل الله", desc: "مشاريع النفع العام والخير المشروعة." },
+        8: { name: "ابن السبيل", desc: "المسافر المنقطع عن ماله بعيداً عن وطنه." },
+      },
     },
     assistant: {
       title: "المساعد الفقهي الموثّق",

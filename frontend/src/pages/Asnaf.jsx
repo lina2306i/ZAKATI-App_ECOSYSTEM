@@ -99,20 +99,23 @@ export default function Asnaf() {
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {categories.map((cat) => (
-          <Card key={cat.id} className="p-4">
-            <div className="flex items-center justify-between gap-2">
-              <Badge variant="gold">#{cat.id}</Badge>
-              <span lang="ar" dir="rtl" className="text-sm font-semibold text-primary">
-                {cat.code_arabe}
-              </span>
-            </div>
-            <p className="mt-2 text-sm font-semibold text-ink">
-              {lang === "en" ? cat.libelle_en || cat.libelle_fr : cat.libelle_fr}
-            </p>
-            <p className="mt-1 text-xs text-muted">{cat.description}</p>
-          </Card>
-        ))}
+        {categories.map((cat) => {
+          const localized = t.asnaf.categories?.[cat.id];
+          return (
+            <Card key={cat.id} className="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <Badge variant="gold">#{cat.id}</Badge>
+                <span lang="ar" dir="rtl" className="text-sm font-semibold text-primary">
+                  {cat.code_arabe}
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-ink">
+                {localized?.name || (lang === "en" ? cat.libelle_en || cat.libelle_fr : cat.libelle_fr)}
+              </p>
+              <p className="mt-1 text-xs text-muted">{localized?.desc || cat.description}</p>
+            </Card>
+          );
+        })}
       </div>
 
       <Card zellige>
@@ -148,7 +151,7 @@ export default function Asnaf() {
         {proposal ? (
           <div className="mt-6 space-y-4 border-t border-line pt-4">
             <Alert variant="legal">
-              <p className="text-xs">{proposal.disclaimer} ({proposal.source})</p>
+              <p className="text-xs">{t.asnaf.proposalDisclaimer}</p>
             </Alert>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -162,7 +165,8 @@ export default function Asnaf() {
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-ink">
-                        {lang === "ar" ? cat.code_arabe : lang === "en" ? cat.libelle_en : cat.libelle_fr}
+                        {t.asnaf.categories?.[cat.id]?.name ||
+                          (lang === "ar" ? cat.code_arabe : lang === "en" ? cat.libelle_en : cat.libelle_fr)}
                       </p>
                       <p className="font-mono text-xs text-muted tabular-nums">
                         {formatMoney(allocated, cur)}
