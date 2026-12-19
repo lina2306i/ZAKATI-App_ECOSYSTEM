@@ -87,6 +87,15 @@ export const api = {
     URL.revokeObjectURL(url);
   },
   dashboardSummary: () => request("/zakat/dashboard/summary"),
+  listAsnaf: () => request("/asnaf"),
+  recommendAsnaf: (body) =>
+    request("/asnaf/recommend", { method: "POST", body: JSON.stringify(body) }),
+  saveAsnafAllocations: (body) =>
+    request("/asnaf/allocations", { method: "POST", body: JSON.stringify(body) }),
+  getAsnafAllocations: (calculId) => request(`/asnaf/allocations/${calculId}`),
+  askAssistant: (question) =>
+    request("/assistant/ask", { method: "POST", body: JSON.stringify({ question }) }),
+  assistantSources: () => request("/assistant/sources"),
 };
 
 export function saveTokens(tokens) {

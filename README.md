@@ -52,6 +52,7 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
 | frontend/         React + Vite + Tailwind + Design System Zakati (FR/AR/EN) |
 | docs/             Règles Tunisie, cas de référence, modèle de données, brand-style.md |
 | backend/rules/    Profils pays JSON (`tunisia.json`, miroirs CDN Zakati API) |
+| backend/knowledge/ Base documentaire RAG validée (Tunisie, Asnaf, Or, Hawl) |
 .cursor/rules/    Conventions pour Cursor
 ```
 
@@ -90,6 +91,12 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
 - `GET /zakat/dashboard/summary` (KPIs, alerte Nisab ≥ 80 %, estimation mensuelle)
 - Frontend : `/zakat` (résultat détaillé, scénarios `to_validate`, historique, PDF) et `/dashboard`
 
-## Suite — Sprint 5
+## Sprint 5 livré
 
-Recommandation Asnaf et assistant RAG sourcé (issues `sprint-5`).
+- Référentiel des 8 catégories d'Asnaf (`GET /asnaf`, `POST /asnaf/recommend`, `POST /asnaf/allocations`) avec validation explicite par l'utilisateur
+- Base documentaire RAG indexée (`backend/knowledge/*.md`) et assistant sourcé `POST /assistant/ask` avec appel de fonction vers `zakat_engine`
+- Frontend : pages `/asnaf` et `/assistant` (FR/EN/AR)
+
+## Suite — Sprint 6
+
+Sécurité, tests E2E, déploiement et démo finale (issues `sprint-6`).

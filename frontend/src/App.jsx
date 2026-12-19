@@ -3,6 +3,8 @@ import { AuthProvider } from "./AuthContext";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { I18nProvider } from "./i18n/I18nContext";
+import Asnaf from "./pages/Asnaf";
+import Assistant from "./pages/Assistant";
 import Dashboard from "./pages/Dashboard";
 import Finances from "./pages/Finances";
 import Home from "./pages/Home";
@@ -50,6 +52,22 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <ZakatResult />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="asnaf"
+                element={
+                  <ProtectedRoute>
+                    <Asnaf />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="assistant"
+                element={
+                  <ProtectedRoute>
+                    <Assistant />
                   </ProtectedRoute>
                 }
               />

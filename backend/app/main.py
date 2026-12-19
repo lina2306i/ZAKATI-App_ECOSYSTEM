@@ -3,7 +3,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.asnaf import router as asnaf_router
 from app.api.assets import router as assets_router
+from app.api.assistant import router as assistant_router
 from app.api.auth import router as auth_router
 from app.api.finance import router as finance_router
 from app.api.health import router as health_router
@@ -41,6 +43,8 @@ def create_app() -> FastAPI:
     app.include_router(finance_router)
     app.include_router(assets_router)
     app.include_router(zakat_router)
+    app.include_router(asnaf_router)
+    app.include_router(assistant_router)
     return app
 
 
