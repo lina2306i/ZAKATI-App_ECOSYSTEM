@@ -83,6 +83,13 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
 - Profil JSON `backend/rules/tunisia.json` avec champs `to_validate` et sources officielles
 - Moteur pur `zakat_engine` (`calculate`, `resolve_gold_price_per_gram`, hawl, bijoux portés, dettes, scénarios)
 
-## Suite — Sprint 4
+## Sprint 4 livré
 
-API de calcul `/zakat/calculate`, explication détaillée, export PDF et dashboard (issues `sprint-4`).
+- `POST /zakat/calculate`, `GET /zakat/history`, `GET /zakat/history/{id}`
+- `GET /zakat/history/{id}/pdf` (export PDF du récapitulatif)
+- `GET /zakat/dashboard/summary` (KPIs, alerte Nisab ≥ 80 %, estimation mensuelle)
+- Frontend : `/zakat` (résultat détaillé, scénarios `to_validate`, historique, PDF) et `/dashboard`
+
+## Suite — Sprint 5
+
+Recommandation Asnaf et assistant RAG sourcé (issues `sprint-5`).
