@@ -12,6 +12,7 @@ import Finances from "./pages/Finances";
 import Home from "./pages/Home";
 import Institution from "./pages/Institution";
 import Login from "./pages/Login";
+import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import Register from "./pages/Register";
 import ZakatResult from "./pages/ZakatResult";
@@ -79,6 +80,14 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <Assistant />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="notifications"
+                element={
+                  <ProtectedRoute>
+                    <Notifications />
                   </ProtectedRoute>
                 }
               />

@@ -115,7 +115,12 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
   - Transmission volontaire à une institution partenaire avec consentement explicite et révocable (`POST /partner/shares`, `POST /partner/shares/{id}/revoke`)
   - Clés API partenaires révocables & endpoint lecture seule `GET /partner/v1/aggregated` (rate-limité)
   - Téléversement chiffré au repos (`POST /documents/upload`), extraction OCR FR/AR avec score de confiance (`POST /documents/{id}/extract`), relecture et validation explicite avant import (`POST /documents/{id}/validate`) + page `/documents`
-- **Prochaines étapes (Sprints 9+)** : notifications, intégration bancaire, connecteur MCP, site vitrine complet (`US-045` à `US-059`).
+- **Sprint 9 livré (Notifications & Rappels intelligents)** :
+  - Migration `0004` (`notification_preferences`, `notification_channel_links`, `telegram_link_codes`, `reminder_logs`, `notification_outbox`)
+  - Interface `NotificationChannel.send()` avec adaptateurs `EmailChannel` (Mailpit/SMTP + lien de désinscription signé), `TelegramChannel` (`/start CODE` & `/stop`), `WhatsAppChannel` (`simulated` par défaut / `cloud`)
+  - Worker APScheduler (`app/worker.py`) réutilisant `zakat_engine`, anti-doublon `ReminderLog`, modèles FR/EN/AR sans montants financiers
+  - API `/notifications/*` et page React `/notifications` (FR/EN/AR + RTL)
+- **Prochaines étapes (Sprints 10+)** : intégration bancaire, connecteur Claude MCP, site vitrine complet (`US-049` à `US-059`).
 
 ### Sprint 9 : préparation
 

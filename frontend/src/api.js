@@ -161,6 +161,27 @@ export const api = {
     request(`/documents/${docId}/validate`, { method: "POST", body: JSON.stringify(body) }),
   deleteDocument: (docId) =>
     request(`/documents/${docId}`, { method: "DELETE" }),
+  notificationPreferences: () => request("/notifications/preferences"),
+  updateNotificationPreferences: (preferences) =>
+    request("/notifications/preferences", {
+      method: "PUT",
+      body: JSON.stringify({ preferences }),
+    }),
+  consentChannel: (channel, body) =>
+    request(`/notifications/consent/${channel}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  revokeChannel: (channel) =>
+    request(`/notifications/revoke/${channel}`, { method: "POST" }),
+  createTelegramLinkCode: () =>
+    request("/notifications/telegram/link-code", { method: "POST" }),
+  runRemindersOnce: (lang = "fr") =>
+    request("/notifications/run-once", {
+      method: "POST",
+      body: JSON.stringify({ lang }),
+    }),
+  notificationOutbox: () => request("/notifications/outbox"),
 };
 
 export function saveTokens(tokens) {

@@ -74,6 +74,9 @@ export default function Layout() {
                   <NavLink className={navLinkClass} to="/assistant">
                     {t.nav.assistant}
                   </NavLink>
+                  <NavLink className={navLinkClass} to="/notifications">
+                    {t.nav.notifications}
+                  </NavLink>
                   {user.role === "admin" ? (
                     <NavLink className={navLinkClass} to="/admin">
                       {t.nav.admin}
