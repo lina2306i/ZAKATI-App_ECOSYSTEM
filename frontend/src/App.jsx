@@ -7,6 +7,7 @@ import Admin from "./pages/Admin";
 import Asnaf from "./pages/Asnaf";
 import Assistant from "./pages/Assistant";
 import Dashboard from "./pages/Dashboard";
+import Documents from "./pages/Documents";
 import Finances from "./pages/Finances";
 import Home from "./pages/Home";
 import Institution from "./pages/Institution";
@@ -46,6 +47,14 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <Finances />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="documents"
+                element={
+                  <ProtectedRoute>
+                    <Documents />
                   </ProtectedRoute>
                 }
               />

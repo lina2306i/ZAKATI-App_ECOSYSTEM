@@ -14,12 +14,19 @@ export default function Institution() {
   const [asnafId, setAsnafId] = useState("1");
   const [montant, setMontant] = useState("");
   const [reference, setReference] = useState("");
+  const [apiKeys, setApiKeys] = useState([]);
+  const [keyLabel, setKeyLabel] = useState("");
+  const [newRawKey, setNewRawKey] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const data = await api.institutionSummary();
+      const [data, keys] = await Promise.all([
+        api.institutionSummary(),
+        api.listPartnerApiKeys().catch(() => []),
+      ]);
       setSummary(data);
+      setApiKeys(keys);
     } catch (err) {
       setError(err.message || "Accès institution requis.");
     }
@@ -129,6 +136,61 @@ export default function Institution() {
           </ul>
         </Card>
       </div>
+
+      <Card>
+        <h2 className="mb-3 text-sm font-semibold text-primary">{t.institution.apiKeysTitle}</h2>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!keyLabel.trim()) return;
+            const res = await api.createPartnerApiKey(keyLabel);
+            setNewRawKey(res.api_key);
+            setKeyLabel("");
+            await load();
+          }}
+          className="flex flex-wrap items-end gap-3"
+        >
+          <div className="min-w-[220px] flex-1">
+            <Input
+              label={t.institution.apiKeyLabel}
+              name="key_label"
+              required
+              value={keyLabel}
+              onChange={(e) => setKeyLabel(e.target.value)}
+            />
+          </div>
+          <Button type="submit">{t.institution.createKeyBtn}</Button>
+        </form>
+        {newRawKey ? (
+          <Alert variant="warn" className="mt-3">
+            <p className="text-xs">
+              {t.institution.keyCopyNotice} <code className="font-mono">{newRawKey}</code>
+            </p>
+          </Alert>
+        ) : null}
+        <ul className="mt-4 divide-y divide-line">
+          {apiKeys.map((k) => (
+            <li key={k.id} className="flex items-center justify-between py-2 text-xs">
+              <span>
+                <strong>{k.label}</strong> (<code className="font-mono">{k.key_prefix}…</code>)
+              </span>
+              {k.is_active ? (
+                <Button
+                  variant="danger"
+                  onClick={async () => {
+                    await api.revokePartnerApiKey(k.id);
+                    await load();
+                  }}
+                >
+                  {t.institution.revokeKeyBtn}
+                </Button>
+              ) : (
+                <Badge variant="warn">revoked</Badge>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Card>
     </div>
   );
 }

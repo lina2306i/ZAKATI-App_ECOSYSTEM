@@ -6,6 +6,7 @@ from app.models.calculation import CalculZakat
 from app.models.country_rule import PaysRegle
 from app.models.enums import AssetType, AuditAction, FluxType, UserRole
 from app.models.finance import RevenuDepense
+from app.models.sprint8 import PartnerApiKey, UploadedDocument, ZakatShare
 from app.models.user import User
 
 __all__ = [
@@ -20,8 +21,11 @@ __all__ = [
     "InstitutionReceipt",
     "JournalAudit",
     "PaysRegle",
+    "PartnerApiKey",
     "RepartitionAsnaf",
     "RevenuDepense",
+    "UploadedDocument",
     "User",
     "UserRole",
+    "ZakatShare",
 ]

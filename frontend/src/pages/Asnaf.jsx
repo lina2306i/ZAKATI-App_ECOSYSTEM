@@ -19,9 +19,18 @@ export default function Asnaf() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [institutions, setInstitutions] = useState([]);
+  const [selectedInst, setSelectedInst] = useState("");
+  const [consentShare, setConsentShare] = useState(false);
+  const [shares, setShares] = useState([]);
 
   useEffect(() => {
     api.listAsnaf().then(setCategories).catch(() => setCategories([]));
+    api.listPartnerInstitutions().then((insts) => {
+      setInstitutions(insts);
+      if (insts.length > 0) setSelectedInst(insts[0].id);
+    }).catch(() => {});
+    api.listPartnerShares().then(setShares).catch(() => {});
     api
       .zakatHistory()
       .then((list) => {
@@ -87,6 +96,38 @@ export default function Asnaf() {
   };
 
   const cur = latestCalc?.details_calcul?.currency || "TND";
+
+  const onShareWithPartner = async (e) => {
+    e.preventDefault();
+    if (!latestCalc) {
+      setError(t.asnaf.noCalcHint);
+      return;
+    }
+    setError("");
+    setMessage("");
+    try {
+      const res = await api.shareWithPartner({
+        institution_id: selectedInst,
+        calcul_id: latestCalc.id,
+        consentement_explicite: consentShare,
+      });
+      setMessage(`${res.reference_canal} — ${res.payment_notice}`);
+      setConsentShare(false);
+      setShares(await api.listPartnerShares());
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const onRevokeShare = async (shareId) => {
+    setError("");
+    try {
+      await api.revokePartnerShare(shareId);
+      setShares(await api.listPartnerShares());
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -204,6 +245,65 @@ export default function Asnaf() {
                 </Button>
               </div>
             </div>
+          </div>
+        ) : null}
+      </Card>
+
+      <Card>
+        <h2 className="text-base font-semibold text-primary">{t.partnerShare.title}</h2>
+        <p className="mt-1 text-xs text-muted">{t.partnerShare.subtitle}</p>
+        {institutions.length === 0 ? (
+          <p className="mt-3 text-xs text-muted">{t.partnerShare.noInstitutions}</p>
+        ) : (
+          <form onSubmit={onShareWithPartner} className="mt-4 space-y-3">
+            <Select
+              label={t.partnerShare.selectInst}
+              name="institution_id"
+              value={selectedInst}
+              onChange={(e) => setSelectedInst(e.target.value)}
+            >
+              {institutions.map((inst) => (
+                <option key={inst.id} value={inst.id}>
+                  {inst.nom_institution} ({inst.pays_iso})
+                </option>
+              ))}
+            </Select>
+            <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 text-xs text-ink">
+              <input
+                type="checkbox"
+                checked={consentShare}
+                onChange={(e) => setConsentShare(e.target.checked)}
+                required
+                className="mt-0.5 h-4 w-4 accent-primary"
+              />
+              <span>{t.partnerShare.consentLabel}</span>
+            </label>
+            <Button type="submit" disabled={!consentShare}>
+              {t.partnerShare.shareBtn}
+            </Button>
+          </form>
+        )}
+
+        {shares.length > 0 ? (
+          <div className="mt-5 border-t border-line pt-4">
+            <h3 className="text-xs font-semibold uppercase text-muted">{t.partnerShare.historyTitle}</h3>
+            <ul className="mt-2 divide-y divide-line">
+              {shares.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                  <span className="font-mono tabular-nums">
+                    {s.reference_canal} · {formatMoney(Number(s.montant_zakat), cur)}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={s.statut === "shared" ? "active" : "warn"}>{s.statut}</Badge>
+                    {s.statut === "shared" ? (
+                      <Button variant="secondary" onClick={() => onRevokeShare(s.id)}>
+                        {t.partnerShare.revokeBtn}
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
       </Card>

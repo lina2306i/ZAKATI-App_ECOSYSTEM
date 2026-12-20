@@ -62,6 +62,9 @@ export default function Layout() {
                   <NavLink className={navLinkClass} to="/finances">
                     {t.nav.finances}
                   </NavLink>
+                  <NavLink className={navLinkClass} to="/documents">
+                    {t.nav.documents}
+                  </NavLink>
                   <NavLink className={navLinkClass} to="/zakat">
                     {t.nav.zakat}
                   </NavLink>

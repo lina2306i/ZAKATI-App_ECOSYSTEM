@@ -8,9 +8,11 @@ from app.api.asnaf import router as asnaf_router
 from app.api.assets import router as assets_router
 from app.api.assistant import router as assistant_router
 from app.api.auth import router as auth_router
+from app.api.documents import router as documents_router
 from app.api.finance import router as finance_router
 from app.api.health import router as health_router
 from app.api.institution import router as institution_router
+from app.api.partner import router as partner_router
 from app.api.profile import router as profile_router
 from app.api.zakat import router as zakat_router
 from app.core.config import get_settings
@@ -60,6 +62,8 @@ def create_app() -> FastAPI:
     app.include_router(assistant_router)
     app.include_router(admin_router)
     app.include_router(institution_router)
+    app.include_router(partner_router)
+    app.include_router(documents_router)
     return app
 
 

@@ -111,4 +111,8 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
   - Dashboard administrateur agrégé & anonymisé + export CSV (`GET /admin/dashboard`, `GET /admin/dashboard/export.csv`)
   - Anomalies et priorités Asnaf avec validation manuelle (`GET /admin/anomalies`, `PATCH /admin/anomalies/{id}`)
   - Espace institution partenaire (`POST /admin/institutions`, `GET /institution/summary`, `POST /institution/receipts`) et pages `/admin`, `/institution`
-- **Prochaines étapes (Sprints 8+)** : partenariat transmission avec consentement, OCR, notifications, intégration bancaire, site vitrine complet (`US-040` à `US-059`).
+- **Sprint 8 livré (Partenariat & OCR)** :
+  - Transmission volontaire à une institution partenaire avec consentement explicite et révocable (`POST /partner/shares`, `POST /partner/shares/{id}/revoke`)
+  - Clés API partenaires révocables & endpoint lecture seule `GET /partner/v1/aggregated` (rate-limité)
+  - Téléversement chiffré au repos (`POST /documents/upload`), extraction OCR FR/AR avec score de confiance (`POST /documents/{id}/extract`), relecture et validation explicite avant import (`POST /documents/{id}/validate`) + page `/documents`
+- **Prochaines étapes (Sprints 9+)** : notifications, intégration bancaire, connecteur MCP, site vitrine complet (`US-045` à `US-059`).

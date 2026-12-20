@@ -131,6 +131,36 @@ export const api = {
   institutionSummary: () => request("/institution/summary"),
   institutionAddReceipt: (body) =>
     request("/institution/receipts", { method: "POST", body: JSON.stringify(body) }),
+  listPartnerInstitutions: () => request("/partner/institutions"),
+  shareWithPartner: (body) =>
+    request("/partner/shares", { method: "POST", body: JSON.stringify(body) }),
+  listPartnerShares: () => request("/partner/shares"),
+  revokePartnerShare: (shareId) =>
+    request(`/partner/shares/${shareId}/revoke`, { method: "POST" }),
+  listPartnerApiKeys: () => request("/partner/api-keys"),
+  createPartnerApiKey: (label) =>
+    request("/partner/api-keys", { method: "POST", body: JSON.stringify({ label }) }),
+  revokePartnerApiKey: (keyId) =>
+    request(`/partner/api-keys/${keyId}`, { method: "DELETE" }),
+  listDocuments: () => request("/documents"),
+  uploadDocument: async (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const response = await fetch(`${API_BASE}/documents/upload`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: fd,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data?.detail || "Upload impossible.");
+    return data;
+  },
+  extractDocument: (docId) =>
+    request(`/documents/${docId}/extract`, { method: "POST" }),
+  validateDocumentImport: (docId, body) =>
+    request(`/documents/${docId}/validate`, { method: "POST", body: JSON.stringify(body) }),
+  deleteDocument: (docId) =>
+    request(`/documents/${docId}`, { method: "DELETE" }),
 };
 
 export function saveTokens(tokens) {
