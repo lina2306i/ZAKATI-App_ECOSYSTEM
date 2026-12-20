@@ -116,3 +116,14 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
   - Clés API partenaires révocables & endpoint lecture seule `GET /partner/v1/aggregated` (rate-limité)
   - Téléversement chiffré au repos (`POST /documents/upload`), extraction OCR FR/AR avec score de confiance (`POST /documents/{id}/extract`), relecture et validation explicite avant import (`POST /documents/{id}/validate`) + page `/documents`
 - **Prochaines étapes (Sprints 9+)** : notifications, intégration bancaire, connecteur MCP, site vitrine complet (`US-045` à `US-059`).
+
+### Sprint 9 : préparation
+
+Infrastructure et documentation de cadrage prêtes avant `US-045` :
+- **Architecture & flux :** [docs/notifications-design.md](./docs/notifications-design.md)
+- **Coûts & délais WhatsApp Cloud API :** [docs/whatsapp-cout-delai.md](./docs/whatsapp-cout-delai.md)
+- **Configuration locale (Mailpit, BotFather, WhatsApp simulé) :** [docs/notifications-setup.md](./docs/notifications-setup.md)
+- **Démarrage local avec Mailpit (`http://localhost:8025`) :**
+  ```bash
+  docker compose up -d db redis api mailpit
+  ```

@@ -1,0 +1,18 @@
+---
+description: Règles non négociables pour le système de notifications et rappels (Sprint 9).
+globs: backend/app/{worker,services/notifications,api/notifications}/**/*.py,frontend/src/**/*.jsx
+alwaysApply: false
+---
+
+# Règles Notifications & Rappels (Sprint 9)
+
+1. **Confidentialité stricte des messages** : aucun montant ni donnée financière personnelle dans l'objet d'un e-mail ni dans les messages Telegram/WhatsApp.
+2. **Consentement explicite et révocable** : consentement daté par canal ; désinscription en un clic pour l'e-mail (lien signé) ; commande `/stop` sur Telegram.
+3. **Secrets hors du code** : tous les secrets (`SMTP_PASSWORD`, `TELEGRAM_BOT_TOKEN`, `WHATSAPP_TOKEN`) uniquement dans `.env`, jamais en dur, jamais dans les logs.
+4. **Anti-doublons** : un rappel = une clé unique `(user, type, échéance)` dans `ReminderLog`.
+5. **Interface unique** : toute notification passe par `NotificationChannel.send(message) -> SendResult`.
+6. **Tests isolés** : utiliser de faux fournisseurs / mocks en tests ; aucun appel réseau réel en CI.
+7. **Multilingue complet (FR / EN / AR)** : textes obligatoires en français, anglais et arabe (RTL) pour les écrans **et** les modèles de messages.
+8. **Conformité UI (`docs/brand-style.md`)** : jetons CSS uniquement, aucune couleur hexadécimale en dur, cibles tactiles ≥ 44 px, focus visible.
+9. **Pureté du domaine** : le worker ne contient aucune règle de zakat ; il appelle `zakat_engine` / la logique de `zakat/dashboard/summary`.
+10. **Discipline de livraison** : écrire les tests avant le code ; une story à la fois (`US-045` → `US-048`).

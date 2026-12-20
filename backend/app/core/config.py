@@ -22,6 +22,26 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
+    # Notifications (Sprint 9 — valeurs par défaut sûres, aucun appel réseau au démarrage)
+    smtp_host: str = ""
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_tls: bool = False
+    mail_from: str = ""
+
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = ""
+    telegram_mode: str = "polling"
+
+    whatsapp_mode: str = "simulated"
+    whatsapp_token: str = ""
+    whatsapp_phone_id: str = ""
+    whatsapp_template_name: str = ""
+
+    notifications_enabled: bool = False
+    reminder_check_interval_minutes: int = 60
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

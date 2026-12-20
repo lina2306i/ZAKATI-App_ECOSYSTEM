@@ -69,6 +69,37 @@ services:
     profiles:
       - full
 
+  mailpit:
+    image: axllent/mailpit
+    container_name: zakati-mailpit
+    ports:
+      - "1025:1025" #SMTP
+      - "8025:8025"  #Web UI
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: zakati-worker
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-zakati}:${POSTGRES_PASSWORD:-zakati}@db:5432/${POSTGRES_DB:-zakati}
+      DATABASE_URL_SYNC: postgresql://${POSTGRES_USER:-zakati}:${POSTGRES_PASSWORD:-zakati}@db:5432/${POSTGRES_DB:-zakati}
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Placeholder Sprint 9 : sera implémenté lors de US-045 (APScheduler)
+    command: >
+      python -m app.worker
+    profiles:
+      - full
+
 volumes:
   postgres_data:
   redis_data:
