@@ -71,6 +71,16 @@ export default function Layout() {
                   <NavLink className={navLinkClass} to="/assistant">
                     {t.nav.assistant}
                   </NavLink>
+                  {user.role === "admin" ? (
+                    <NavLink className={navLinkClass} to="/admin">
+                      {t.nav.admin}
+                    </NavLink>
+                  ) : null}
+                  {user.role === "institution" ? (
+                    <NavLink className={navLinkClass} to="/institution">
+                      {t.nav.institution}
+                    </NavLink>
+                  ) : null}
                   <NavLink className={navLinkClass} to="/profile">
                     {t.nav.profile}
                   </NavLink>

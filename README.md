@@ -106,4 +106,9 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
 
 ## Hors MVP (Icebox / Sprints 7+)
 
-Dashboards administrateur, institutions, OCR, notifications, intégration bancaire, site vitrine complet (`US-036` à `US-059`).
+- **Sprint 7 livré (Admin & Institutions)** :
+  - Gestion des utilisateurs sans exposition financière + consultation des profils de règles (`GET /admin/users`, `PATCH /admin/users/{id}/status`, `GET /admin/rules`)
+  - Dashboard administrateur agrégé & anonymisé + export CSV (`GET /admin/dashboard`, `GET /admin/dashboard/export.csv`)
+  - Anomalies et priorités Asnaf avec validation manuelle (`GET /admin/anomalies`, `PATCH /admin/anomalies/{id}`)
+  - Espace institution partenaire (`POST /admin/institutions`, `GET /institution/summary`, `POST /institution/receipts`) et pages `/admin`, `/institution`
+- **Prochaines étapes (Sprints 8+)** : partenariat transmission avec consentement, OCR, notifications, intégration bancaire, site vitrine complet (`US-040` à `US-059`).

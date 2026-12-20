@@ -96,6 +96,41 @@ export const api = {
   askAssistant: (question) =>
     request("/assistant/ask", { method: "POST", body: JSON.stringify({ question }) }),
   assistantSources: () => request("/assistant/sources"),
+  adminUsers: () => request("/admin/users"),
+  adminToggleUser: (id, is_active) =>
+    request(`/admin/users/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_active }),
+    }),
+  adminCreateInstitution: (body) =>
+    request("/admin/institutions", { method: "POST", body: JSON.stringify(body) }),
+  adminRules: () => request("/admin/rules"),
+  adminDashboard: (params = "") => request(`/admin/dashboard${params ? `?${params}` : ""}`),
+  adminExportCsv: async (params = "") => {
+    const response = await fetch(
+      `${API_BASE}/admin/dashboard/export.csv${params ? `?${params}` : ""}`,
+      { headers: authHeaders() }
+    );
+    if (!response.ok) throw new Error("Export CSV impossible.");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "zakati-admin-kpi.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  adminAnomalies: () => request("/admin/anomalies"),
+  adminReviewAnomaly: (id, statut) =>
+    request(`/admin/anomalies/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ statut }),
+    }),
+  institutionSummary: () => request("/institution/summary"),
+  institutionAddReceipt: (body) =>
+    request("/institution/receipts", { method: "POST", body: JSON.stringify(body) }),
 };
 
 export function saveTokens(tokens) {

@@ -1,3 +1,4 @@
+from app.models.admin_partner import AnomalyAlert, InstitutionProfile, InstitutionReceipt
 from app.models.asset import Actif
 from app.models.asnaf import CategorieAsnaf, RepartitionAsnaf
 from app.models.audit import JournalAudit
@@ -9,11 +10,14 @@ from app.models.user import User
 
 __all__ = [
     "Actif",
+    "AnomalyAlert",
     "AssetType",
     "AuditAction",
     "CalculZakat",
     "CategorieAsnaf",
     "FluxType",
+    "InstitutionProfile",
+    "InstitutionReceipt",
     "JournalAudit",
     "PaysRegle",
     "RepartitionAsnaf",

@@ -3,11 +3,13 @@ import { AuthProvider } from "./AuthContext";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { I18nProvider } from "./i18n/I18nContext";
+import Admin from "./pages/Admin";
 import Asnaf from "./pages/Asnaf";
 import Assistant from "./pages/Assistant";
 import Dashboard from "./pages/Dashboard";
 import Finances from "./pages/Finances";
 import Home from "./pages/Home";
+import Institution from "./pages/Institution";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
 import Register from "./pages/Register";
@@ -68,6 +70,22 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <Assistant />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="admin"
+                element={
+                  <ProtectedRoute>
+                    <Admin />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="institution"
+                element={
+                  <ProtectedRoute>
+                    <Institution />
                   </ProtectedRoute>
                 }
               />

@@ -5,6 +5,7 @@ class UserRole(str, enum.Enum):
     USER = "user"
     ADMIN = "admin"
     EXPERT = "expert"
+    INSTITUTION = "institution"
 
 
 class FluxType(str, enum.Enum):
@@ -33,3 +34,4 @@ class AuditAction(str, enum.Enum):
     CALCULATION_CREATE = "calculation_create"
     CALCULATION_UPDATE = "calculation_update"
     ACCOUNT_DELETE = "account_delete"
+    ADMIN_ACTION = "admin_action"
