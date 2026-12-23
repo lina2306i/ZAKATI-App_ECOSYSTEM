@@ -2,6 +2,7 @@ from app.models.admin_partner import AnomalyAlert, InstitutionProfile, Instituti
 from app.models.asset import Actif
 from app.models.asnaf import CategorieAsnaf, RepartitionAsnaf
 from app.models.audit import JournalAudit
+from app.models.banking import BankAccount, BankConnection, BankTransaction
 from app.models.calculation import CalculZakat
 from app.models.country_rule import PaysRegle
 from app.models.enums import AssetType, AuditAction, FluxType, UserRole
@@ -21,6 +22,9 @@ __all__ = [
     "AnomalyAlert",
     "AssetType",
     "AuditAction",
+    "BankAccount",
+    "BankConnection",
+    "BankTransaction",
     "CalculZakat",
     "CategorieAsnaf",
     "FluxType",

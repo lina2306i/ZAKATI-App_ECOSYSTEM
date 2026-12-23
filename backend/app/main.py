@@ -8,6 +8,7 @@ from app.api.asnaf import router as asnaf_router
 from app.api.assets import router as assets_router
 from app.api.assistant import router as assistant_router
 from app.api.auth import router as auth_router
+from app.api.banking import router as banking_router
 from app.api.documents import router as documents_router
 from app.api.finance import router as finance_router
 from app.api.health import router as health_router
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(partner_router)
     app.include_router(documents_router)
     app.include_router(notifications_router)
+    app.include_router(banking_router)
     return app
 
 

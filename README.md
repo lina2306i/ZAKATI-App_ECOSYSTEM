@@ -120,7 +120,11 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
   - Interface `NotificationChannel.send()` avec adaptateurs `EmailChannel` (Mailpit/SMTP + lien de désinscription signé), `TelegramChannel` (`/start CODE` & `/stop`), `WhatsAppChannel` (`simulated` par défaut / `cloud`)
   - Worker APScheduler (`app/worker.py`) réutilisant `zakat_engine`, anti-doublon `ReminderLog`, modèles FR/EN/AR sans montants financiers
   - API `/notifications/*` et page React `/notifications` (FR/EN/AR + RTL)
-- **Prochaines étapes (Sprints 10+)** : intégration bancaire, connecteur Claude MCP, site vitrine complet (`US-049` à `US-059`).
+- **Sprint 10 livré (Intégration bancaire — Mock/Sandbox & CSV)** :
+  - Migration `0005` (`bank_connections`, `bank_accounts`, `bank_transactions`) avec chiffrement Fernet des jetons et isolation stricte `utilisateur_id`
+  - Interface `BankingProvider` + `MockBankingProvider` (comptes courants, épargne, dettes), synchronisation idempotente (`pending` → `posted`), pont explicite vers `Actif`/`RevenuDepense`, import CSV avec déduplication
+  - Routes `/banking/*` et page React `/banking` (FR/EN/AR + RTL)
+- **Prochaines étapes (Sprints 11+)** : connecteur Claude MCP, site vitrine complet (`US-052` à `US-059`).
 
 ### Sprint 9 : préparation
 

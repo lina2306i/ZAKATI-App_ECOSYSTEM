@@ -6,6 +6,7 @@ import { I18nProvider } from "./i18n/I18nContext";
 import Admin from "./pages/Admin";
 import Asnaf from "./pages/Asnaf";
 import Assistant from "./pages/Assistant";
+import Banking from "./pages/Banking";
 import Dashboard from "./pages/Dashboard";
 import Documents from "./pages/Documents";
 import Finances from "./pages/Finances";
@@ -48,6 +49,14 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <Finances />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="banking"
+                element={
+                  <ProtectedRoute>
+                    <Banking />
                   </ProtectedRoute>
                 }
               />
