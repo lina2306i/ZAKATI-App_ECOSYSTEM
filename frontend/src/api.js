@@ -182,6 +182,34 @@ export const api = {
       body: JSON.stringify({ lang }),
     }),
   notificationOutbox: () => request("/notifications/outbox"),
+  bankingConnections: () => request("/banking/connections"),
+  linkBankConnection: (body) =>
+    request("/banking/connections/link", { method: "POST", body: JSON.stringify(body) }),
+  reconnectBankConnection: (id) =>
+    request(`/banking/connections/${id}/reconnect`, { method: "POST" }),
+  syncBankConnection: (id) =>
+    request(`/banking/connections/${id}/sync`, { method: "POST" }),
+  revokeBankConnection: (id) =>
+    request(`/banking/connections/${id}`, { method: "DELETE" }),
+  bankingAccounts: () => request("/banking/accounts"),
+  importAccountToZakat: (accountId) =>
+    request(`/banking/accounts/${accountId}/import-to-zakat`, { method: "POST" }),
+  bankingTransactions: (params = "") =>
+    request(`/banking/transactions${params ? `?${params}` : ""}`),
+  updateBankTransaction: (id, body) =>
+    request(`/banking/transactions/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  importBankCsv: async (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const response = await fetch(`${API_BASE}/banking/statements/import-csv`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: fd,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data?.detail || "Import CSV impossible.");
+    return data;
+  },
 };
 
 export function saveTokens(tokens) {
