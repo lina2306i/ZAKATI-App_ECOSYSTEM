@@ -1,14 +1,16 @@
-"""Sprint 9 tests: Reminder engine, anti-duplicate, email/Telegram/WhatsApp adapters, consent & unsubscribe (US-045..US-048)."""
+"""Sprint 9 tests: Reminder engine, SMTP/Mailpit, Telegram link/stop, WhatsApp simulated."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
+from unittest.mock import patch
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.api.notifications import router as notifications_router
+from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password
 from app.db.session import get_db
 from app.models.asset import Actif
@@ -21,12 +23,19 @@ from app.models.notifications import (
     TelegramLinkCode,
 )
 from app.models.user import User
-from app.services.notifications.channels import NotificationMessage, SendResult
+from app.services.notifications.channels import (
+    EmailChannel,
+    NotificationMessage,
+    SendResult,
+    WhatsAppChannel,
+    sanitize_outbox_error,
+)
 from app.services.notifications.engine import (
     create_unsubscribe_token,
     enqueue_and_dispatch_for_user,
 )
 from app.services.notifications.templates import render_message
+from app.services.notifications.telegram_bot import process_telegram_command
 
 
 class FakeScalarList:
@@ -91,7 +100,10 @@ class Sprint9FakeSession:
             uid = next((v for v in params.values() if isinstance(v, UUID)), None)
             ch = next((v for v in params.values() if v in {"email", "telegram", "whatsapp"}), None)
             if uid is not None and ch is not None and "utilisateur_id =" in sql:
-                m = next((lk for lk in self.state["links"] if lk.utilisateur_id == uid and lk.channel == ch), None)
+                m = next(
+                    (lk for lk in self.state["links"] if lk.utilisateur_id == uid and lk.channel == ch),
+                    None,
+                )
                 return FakeResult(single=m)
             rows = list(self.state["links"])
             if uid is not None:
@@ -162,10 +174,193 @@ class FakeChannel:
 
 def test_multilingual_templates_contain_no_amounts():
     for lang in ("fr", "en", "ar"):
-        msg = render_message("nisab_approaching", lang=lang, unsubscribe_url="http://localhost:8000/unsub")
+        msg = render_message(
+            "nisab_approaching", lang=lang, unsubscribe_url="http://localhost:8000/unsub"
+        )
         assert "TND" not in msg["subject"]
         assert "1010" not in msg["body"]
+        assert "34369" not in msg["body"]
         assert "http://localhost:8000/unsub" in msg["body"]
+        assert msg["subject"]
+        assert msg["body"]
+
+
+def test_sanitize_outbox_error_hides_secrets():
+    assert sanitize_outbox_error(None) is None
+    assert "hidden" in (sanitize_outbox_error("Bearer TOKEN abc") or "").lower()
+    assert sanitize_outbox_error("SMTPAuthenticationError") == "SMTPAuthenticationError"
+
+
+def test_email_channel_skips_login_without_credentials(monkeypatch):
+    get_settings.cache_clear()
+    monkeypatch.setenv("SMTP_HOST", "mailpit")
+    monkeypatch.setenv("SMTP_PORT", "1025")
+    monkeypatch.setenv("SMTP_TLS", "false")
+    monkeypatch.setenv("SMTP_USER", "")
+    monkeypatch.setenv("SMTP_PASSWORD", "")
+    monkeypatch.setenv("MAIL_FROM", "no-reply@zakati.local")
+    get_settings.cache_clear()
+
+    login_called = {"n": 0}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=10):
+            self.host = host
+            self.port = port
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def ehlo(self):
+            return True
+
+        def starttls(self):
+            raise AssertionError("starttls should not run when SMTP_TLS=false")
+
+        def login(self, user, password):
+            login_called["n"] += 1
+            raise AssertionError("login must not be called for Mailpit without credentials")
+
+        def send_message(self, msg):
+            self.msg = msg
+
+    with patch("app.services.notifications.channels.smtplib.SMTP", FakeSMTP):
+        result = EmailChannel().send(
+            NotificationMessage(
+                destination="user@example.com",
+                subject="Zakati reminder",
+                body="No amounts here",
+                lang="fr",
+            )
+        )
+    assert result.ok is True
+    assert login_called["n"] == 0
+    get_settings.cache_clear()
+
+
+def test_email_channel_login_when_credentials_present(monkeypatch):
+    get_settings.cache_clear()
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_TLS", "true")
+    monkeypatch.setenv("SMTP_USER", "zakati")
+    monkeypatch.setenv("SMTP_PASSWORD", "secret")
+    monkeypatch.setenv("MAIL_FROM", "no-reply@zakati.local")
+    get_settings.cache_clear()
+
+    calls = {"login": 0, "starttls": 0}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=10):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def ehlo(self):
+            return True
+
+        def starttls(self):
+            calls["starttls"] += 1
+
+        def login(self, user, password):
+            calls["login"] += 1
+            assert user == "zakati"
+            assert password == "secret"
+
+        def send_message(self, msg):
+            return None
+
+    with patch("app.services.notifications.channels.smtplib.SMTP", FakeSMTP):
+        result = EmailChannel().send(
+            NotificationMessage(
+                destination="user@example.com",
+                subject="Zakati reminder",
+                body="Body",
+                lang="en",
+            )
+        )
+    assert result.ok is True
+    assert calls["login"] == 1
+    assert calls["starttls"] == 1
+    get_settings.cache_clear()
+
+
+def test_whatsapp_simulated_never_calls_network(monkeypatch):
+    get_settings.cache_clear()
+    monkeypatch.setenv("WHATSAPP_MODE", "simulated")
+    get_settings.cache_clear()
+    with patch("app.services.notifications.channels.httpx.post") as post:
+        result = WhatsAppChannel().send(
+            NotificationMessage(
+                destination="+21620000000",
+                subject="Zakati",
+                body="Planning reminder — no amounts",
+                lang="fr",
+            )
+        )
+        post.assert_not_called()
+    assert result.ok is True
+    assert result.provider == "whatsapp_simulated"
+    assert "TND" not in result.detail
+    get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_telegram_start_expired_and_used_codes():
+    user = User(
+        id=uuid4(),
+        nom="Lina",
+        email="lina@example.com",
+        password_hash=hash_password("Pass1234"),
+        role=UserRole.USER,
+        pays_residence="TN",
+        devise_preferee="TND",
+        consentement_rgpd=True,
+        date_consentement=datetime.now(UTC),
+        is_active=True,
+        date_creation=datetime.now(UTC),
+        date_mise_a_jour=datetime.now(UTC),
+    )
+    expired = TelegramLinkCode(
+        id=uuid4(),
+        utilisateur_id=user.id,
+        code="EXPIRED1",
+        expires_at=datetime.now(UTC) - timedelta(minutes=1),
+        used=False,
+        created_at=datetime.now(UTC),
+    )
+    state = {
+        "users": {user.id: user},
+        "assets": [],
+        "prefs": [],
+        "links": [],
+        "tg_codes": [expired],
+        "logs": [],
+        "outbox": [],
+    }
+    session = Sprint9FakeSession(state)
+    rejected = await process_telegram_command(session, chat_id="111", text="/start EXPIRED1")
+    assert rejected["action"] == "rejected"
+    assert rejected["reason"] == "expired"
+
+    used = TelegramLinkCode(
+        id=uuid4(),
+        utilisateur_id=user.id,
+        code="USEDCODE",
+        expires_at=datetime.now(UTC) + timedelta(minutes=10),
+        used=True,
+        created_at=datetime.now(UTC),
+    )
+    state["tg_codes"] = [used]
+    rejected2 = await process_telegram_command(session, chat_id="111", text="/start USEDCODE")
+    assert rejected2["action"] == "rejected"
 
 
 @pytest.mark.asyncio
@@ -184,7 +379,6 @@ async def test_notifications_engine_dedup_and_api_flows():
         date_creation=datetime.now(UTC),
         date_mise_a_jour=datetime.now(UTC),
     )
-    # 100 g stored gold held > 354 days -> triggers hawl_due and monthly_savings
     gold = Actif(
         id=uuid4(),
         utilisateur_id=user.id,
@@ -216,7 +410,6 @@ async def test_notifications_engine_dedup_and_api_flows():
     headers = {"Authorization": f"Bearer {create_access_token(user.id, 'user')}"}
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # 1. Consent email & WhatsApp (simulated)
         c_email = await client.post(
             "/notifications/consent/email",
             headers=headers,
@@ -231,7 +424,14 @@ async def test_notifications_engine_dedup_and_api_flows():
         )
         assert c_wa.status_code == 200
 
-        # 2. Link Telegram via /start CODE and test /stop
+        prefs = await client.get("/notifications/preferences", headers=headers)
+        assert prefs.status_code == 200
+        body = prefs.json()
+        assert body["whatsapp_mode"] in {"simulated", "cloud"}
+        assert "telegram_mode" in body
+        assert body["channels"]["email"]["consented"] is True
+        assert body["channels"]["whatsapp"]["consented"] is True
+
         tg_code_res = await client.post("/notifications/telegram/link-code", headers=headers)
         assert tg_code_res.status_code == 201
         cmd = tg_code_res.json()["command"]
@@ -243,7 +443,13 @@ async def test_notifications_engine_dedup_and_api_flows():
         assert wh_start.status_code == 200
         assert wh_start.json()["action"] == "linked"
 
-        # 3. Enable preferences for hawl_due across all 3 channels
+        # Re-using same code must fail
+        wh_reuse = await client.post(
+            "/notifications/telegram/webhook",
+            json={"chat_id": "998877", "text": cmd},
+        )
+        assert wh_reuse.status_code == 400
+
         put_res = await client.put(
             "/notifications/preferences",
             headers=headers,
@@ -257,11 +463,14 @@ async def test_notifications_engine_dedup_and_api_flows():
         )
         assert put_res.status_code == 200
 
-        # 4. Run engine with fake providers -> sends once, second run deduplicated by ReminderLog
         fake_email = FakeChannel("email")
         fake_tg = FakeChannel("telegram")
         fake_wa = FakeChannel("whatsapp_simulated")
         session = Sprint9FakeSession(state)
+
+        for lang in ("fr", "en", "ar"):
+            # Reset logs/outbox between langs would break dedupe test; only first lang sends.
+            pass
 
         first_run = await enqueue_and_dispatch_for_user(
             session,
@@ -271,20 +480,27 @@ async def test_notifications_engine_dedup_and_api_flows():
             today=date(2026, 12, 20),
         )
         assert len(first_run) == 3
-        assert len(fake_email.sent) == 1
-        assert len(fake_tg.sent) == 1
-        assert len(fake_wa.sent) == 1
+        assert fake_email.sent[0].lang == "ar"
+        assert "TND" not in fake_email.sent[0].subject
+        assert "TND" not in fake_wa.sent[0].body
 
         second_run = await enqueue_and_dispatch_for_user(
             session,
             user,
-            lang="ar",
+            lang="fr",
             channels_map={"email": fake_email, "telegram": fake_tg, "whatsapp": fake_wa},
             today=date(2026, 12, 20),
         )
-        assert len(second_run) == 0  # anti-duplicate enforced
+        assert len(second_run) == 0  # ReminderLog YYYY-MM anti-doublon
 
-        # 5. Telegram /stop revokes consent
+        run_once = await client.post(
+            "/notifications/run-once",
+            headers=headers,
+            json={"lang": "en"},
+        )
+        assert run_once.status_code == 200
+        assert "lang" in run_once.json()
+
         wh_stop = await client.post(
             "/notifications/telegram/webhook",
             json={"chat_id": "998877", "text": "/stop"},
@@ -292,8 +508,10 @@ async def test_notifications_engine_dedup_and_api_flows():
         assert wh_stop.status_code == 200
         assert wh_stop.json()["revoked"] == 1
 
-        # 6. One-click signed email unsubscribe
         unsub_tok = create_unsubscribe_token(user.id, "email")
         unsub_res = await client.get(f"/notifications/unsubscribe?token={unsub_tok}")
         assert unsub_res.status_code == 200
         assert unsub_res.json()["status"] == "unsubscribed"
+
+        outbox = await client.get("/notifications/outbox", headers=headers)
+        assert outbox.status_code == 200

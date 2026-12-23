@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -20,10 +20,12 @@ from app.models import (
     TelegramLinkCode,
     User,
 )
+from app.services.notifications.channels import sanitize_outbox_error
 from app.services.notifications.engine import (
     encrypt_destination,
     enqueue_and_dispatch_for_user,
 )
+from app.services.notifications.telegram_bot import process_telegram_command, send_telegram_reply
 from app.services.notifications.templates import CHANNELS, REMINDER_TYPES
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -84,7 +86,7 @@ async def get_notification_preferences(
     )
     links = {
         lk.channel: {
-            "consented": lk.revoked_at is None,
+            "consented": lk.revoked_at is None and lk.consented_at is not None,
             "consented_at": lk.consented_at.isoformat() if lk.consented_at else None,
             "revoked_at": lk.revoked_at.isoformat() if lk.revoked_at else None,
         }
@@ -97,7 +99,8 @@ async def get_notification_preferences(
             ch: links.get(ch, {"consented": False, "consented_at": None, "revoked_at": None})
             for ch in CHANNELS
         },
-        "whatsapp_mode": settings.whatsapp_mode,
+        "whatsapp_mode": (settings.whatsapp_mode or "simulated").strip().lower() or "simulated",
+        "telegram_mode": (settings.telegram_mode or "polling").strip().lower() or "polling",
         "telegram_bot_username": settings.telegram_bot_username,
     }
 
@@ -146,6 +149,11 @@ async def grant_channel_consent(
     dest = payload.destination.strip() if payload.destination else ""
     if channel == "email" and not dest:
         dest = user.email
+    if channel == "telegram":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Utilisez /notifications/telegram/link-code puis /start <CODE> sur le bot.",
+        )
     if not dest:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -265,6 +273,7 @@ async def create_telegram_link_code(
         "command": f"/start {code}",
         "expires_at": expires_at.isoformat(),
         "bot_username": settings.telegram_bot_username,
+        "telegram_mode": (settings.telegram_mode or "polling").strip().lower() or "polling",
     }
 
 
@@ -272,71 +281,28 @@ async def create_telegram_link_code(
 async def handle_telegram_webhook(
     payload: TelegramWebhookPayload,
     db: AsyncSession = Depends(get_db),
+    x_telegram_bot_api_secret_token: str | None = Header(default=None),
 ) -> dict:
-    text = payload.text.strip()
-    chat_id_str = str(payload.chat_id)
-    now = datetime.now(UTC)
-
-    if text.lower().startswith("/stop"):
-        links_res = await db.execute(
-            select(NotificationChannelLink).where(NotificationChannelLink.channel == "telegram")
+    settings = get_settings()
+    expected = (settings.telegram_webhook_secret or "").strip()
+    if expected and (x_telegram_bot_api_secret_token or "").strip() != expected:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Secret Telegram webhook invalide.",
         )
-        # Revoke all active telegram links matching chat_id
-        from app.services.notifications.engine import decrypt_destination
 
-        revoked_count = 0
-        for lk in links_res.scalars().all():
-            if lk.revoked_at is None and decrypt_destination(lk.encrypted_destination) == chat_id_str:
-                lk.revoked_at = now
-                revoked_count += 1
-        await db.commit()
-        return {"action": "unsubscribed", "revoked": revoked_count}
-
-    if text.lower().startswith("/start"):
-        parts = text.split(maxsplit=1)
-        if len(parts) < 2:
-            return {"action": "ignored", "reason": "missing_code"}
-        code = parts[1].strip().upper()
-        res = await db.execute(
-            select(TelegramLinkCode).where(
-                TelegramLinkCode.code == code,
-                TelegramLinkCode.used.is_(False),
-            )
+    result = await process_telegram_command(
+        db, chat_id=str(payload.chat_id), text=payload.text
+    )
+    if result.get("action") == "rejected":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Code Telegram invalide, expiré ou déjà utilisé.",
         )
-        entry = res.scalar_one_or_none()
-        if entry is None or entry.expires_at < now:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Code Telegram invalide ou expiré.",
-            )
-        entry.used = True
-
-        link_res = await db.execute(
-            select(NotificationChannelLink).where(
-                NotificationChannelLink.utilisateur_id == entry.utilisateur_id,
-                NotificationChannelLink.channel == "telegram",
-            )
-        )
-        link = link_res.scalar_one_or_none()
-        if link is None:
-            db.add(
-                NotificationChannelLink(
-                    utilisateur_id=entry.utilisateur_id,
-                    channel="telegram",
-                    encrypted_destination=encrypt_destination(chat_id_str),
-                    consented_at=now,
-                    revoked_at=None,
-                )
-            )
-        else:
-            link.encrypted_destination = encrypt_destination(chat_id_str)
-            link.consented_at = now
-            link.revoked_at = None
-
-        await db.commit()
-        return {"action": "linked", "channel": "telegram"}
-
-    return {"action": "ignored"}
+    reply = result.get("reply")
+    if reply:
+        send_telegram_reply(str(payload.chat_id), reply)
+    return {k: v for k, v in result.items() if k != "reply"}
 
 
 @router.post("/run-once")
@@ -345,9 +311,24 @@ async def trigger_user_reminders_once(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
+    """Force one evaluation cycle for the current user.
+
+    Notes:
+    - ``lang`` (fr|en|ar) is applied to subject/body rendering for newly queued messages.
+    - ReminderLog uniqueness key is ``(user, reminder_type, due_period=YYYY-MM)``.
+      A second run in the same calendar month returns ``dispatched_count=0`` (anti-doublon).
+    """
     lang = payload.lang if payload else "fr"
     dispatched = await enqueue_and_dispatch_for_user(db, user, lang=lang)
-    return {"dispatched_count": len(dispatched), "dispatched": dispatched}
+    return {
+        "dispatched_count": len(dispatched),
+        "dispatched": dispatched,
+        "lang": lang,
+        "note": (
+            "Si dispatched_count=0 alors qu'un rappel était attendu, "
+            "vérifiez ReminderLog pour la période YYYY-MM courante (anti-doublon)."
+        ),
+    }
 
 
 @router.get("/outbox")
@@ -369,7 +350,7 @@ async def list_user_outbox(
             "subject": o.subject,
             "status": o.status,
             "attempts": o.attempts,
-            "last_error": o.last_error,
+            "last_error": sanitize_outbox_error(o.last_error),
             "created_at": o.created_at.isoformat() if o.created_at else None,
             "sent_at": o.sent_at.isoformat() if o.sent_at else None,
         }
