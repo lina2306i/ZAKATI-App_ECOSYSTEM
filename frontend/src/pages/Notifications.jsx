@@ -1,5 +1,5 @@
-import { Bell, Mail, MessageCircle, Play, Send } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Bell, Mail, MessageCircle, Play, RefreshCw, Send } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import Alert from "../components/ui/Alert";
 import Badge from "../components/ui/Badge";
@@ -16,16 +16,24 @@ const REMINDER_TYPES = [
 ];
 const CHANNELS = ["email", "telegram", "whatsapp"];
 
+function outboxBadgeVariant(status) {
+  if (status === "sent") return "active";
+  if (status === "failed") return "warn";
+  return "neutral";
+}
+
 export default function Notifications() {
   const { lang, t } = useI18n();
   const [data, setData] = useState(null);
   const [matrix, setMatrix] = useState({});
   const [outbox, setOutbox] = useState([]);
   const [tgCode, setTgCode] = useState(null);
+  const [waitingTelegram, setWaitingTelegram] = useState(false);
   const [waPhone, setWaPhone] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const pollRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -40,14 +48,37 @@ export default function Notifications() {
       }
       setMatrix(map);
       setOutbox(outboxList);
+      return prefsData;
     } catch (err) {
       setError(err.message);
+      return null;
     }
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!waitingTelegram) {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      return undefined;
+    }
+    pollRef.current = setInterval(async () => {
+      const prefs = await load();
+      if (prefs?.channels?.telegram?.consented) {
+        setWaitingTelegram(false);
+        setTgCode(null);
+        setMessage(t.notifications.telegramLinkedMsg);
+      }
+    }, 4000);
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, [waitingTelegram, load, t.notifications.telegramLinkedMsg]);
 
   const togglePref = (rtype, ch) => {
     const key = `${rtype}:${ch}`;
@@ -108,6 +139,10 @@ export default function Notifications() {
     setError("");
     try {
       await api.revokeChannel(ch);
+      if (ch === "telegram") {
+        setWaitingTelegram(false);
+        setTgCode(null);
+      }
       await load();
     } catch (err) {
       setError(err.message);
@@ -116,8 +151,11 @@ export default function Notifications() {
 
   const onGenerateTgCode = async () => {
     setError("");
+    setMessage("");
     try {
-      setTgCode(await api.createTelegramLinkCode());
+      const code = await api.createTelegramLinkCode();
+      setTgCode(code);
+      setWaitingTelegram(true);
     } catch (err) {
       setError(err.message);
     }
@@ -129,7 +167,11 @@ export default function Notifications() {
     setMessage("");
     try {
       const res = await api.runRemindersOnce(lang);
-      setMessage(`${res.dispatched_count} notification(s)`);
+      if (res.dispatched_count === 0) {
+        setMessage(`${res.dispatched_count} · ${t.notifications.runOnceZeroNote}`);
+      } else {
+        setMessage(`${res.dispatched_count} notification(s) · lang=${res.lang || lang}`);
+      }
       await load();
     } catch (err) {
       setError(err.message);
@@ -139,9 +181,11 @@ export default function Notifications() {
   };
 
   const channels = data?.channels || {};
+  const waMode = data?.whatsapp_mode || "simulated";
+  const tgMode = data?.telegram_mode || "polling";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir={lang === "ar" ? "rtl" : "ltr"}>
       <Card className="border-s-4 border-s-gold">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -153,10 +197,16 @@ export default function Notifications() {
             </div>
             <p className="mt-1 text-sm text-muted">{t.notifications.subtitle}</p>
           </div>
-          <Button variant="secondary" onClick={onRunOnce} disabled={loading}>
-            <Play className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>{t.notifications.runOnceBtn}</span>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" onClick={() => load()} disabled={loading}>
+              <RefreshCw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>{t.notifications.refreshBtn}</span>
+            </Button>
+            <Button variant="secondary" onClick={onRunOnce} disabled={loading}>
+              <Play className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>{t.notifications.runOnceBtn}</span>
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -165,7 +215,7 @@ export default function Notifications() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-2 font-semibold text-primary">
               <Mail className="h-4 w-4 text-gold-text" strokeWidth={1.5} aria-hidden="true" />
               <span>{t.notifications.emailLabel}</span>
@@ -188,7 +238,7 @@ export default function Notifications() {
         </Card>
 
         <Card>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-2 font-semibold text-primary">
               <Send className="h-4 w-4 text-gold-text" strokeWidth={1.5} aria-hidden="true" />
               <span>{t.notifications.telegramLabel}</span>
@@ -197,6 +247,16 @@ export default function Notifications() {
               {channels.telegram?.consented ? t.notifications.consented : t.notifications.notConsented}
             </Badge>
           </div>
+          <p className="mt-2 text-xs text-muted">
+            {t.notifications.telegramModeLabel} :{" "}
+            <code className="font-mono text-ink">{tgMode}</code>
+            {data?.telegram_bot_username ? (
+              <>
+                {" "}
+                · @{data.telegram_bot_username}
+              </>
+            ) : null}
+          </p>
           <div className="mt-4 space-y-3">
             {channels.telegram?.consented ? (
               <Button variant="danger" onClick={() => onRevoke("telegram")} className="w-full">
@@ -211,13 +271,16 @@ export default function Notifications() {
               <Alert variant="info">
                 <p className="text-xs">{t.notifications.telegramInstruction}</p>
                 <p className="mt-1 font-mono text-xs font-semibold text-primary">{tgCode.command}</p>
+                {waitingTelegram ? (
+                  <p className="mt-2 text-xs text-muted">{t.notifications.telegramWaiting}</p>
+                ) : null}
               </Alert>
             ) : null}
           </div>
         </Card>
 
         <Card>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-2 font-semibold text-primary">
               <MessageCircle className="h-4 w-4 text-gold-text" strokeWidth={1.5} aria-hidden="true" />
               <span>{t.notifications.whatsappLabel}</span>
@@ -227,7 +290,8 @@ export default function Notifications() {
             </Badge>
           </div>
           <p className="mt-2 text-xs text-muted">
-            {t.notifications.whatsappModeLabel} : <code className="font-mono">{data?.whatsapp_mode || "simulated"}</code>
+            {t.notifications.whatsappModeLabel} :{" "}
+            <code className="font-mono text-ink">{waMode}</code>
           </p>
           <div className="mt-3">
             {channels.whatsapp?.consented ? (
@@ -282,7 +346,7 @@ export default function Notifications() {
                         aria-label={`${t.notifications.types[rtype]} - ${ch}`}
                         checked={Boolean(matrix[`${rtype}:${ch}`])}
                         onChange={() => togglePref(rtype, ch)}
-                        className="h-5 w-5 accent-primary"
+                        className="h-5 w-5 min-h-[44px] min-w-[44px] accent-primary"
                       />
                     </td>
                   ))}
@@ -300,14 +364,22 @@ export default function Notifications() {
         ) : (
           <ul className="divide-y divide-line">
             {outbox.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
-                <div>
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+              >
+                <div className="min-w-0 flex-1">
                   <p className="font-medium text-ink">{item.subject}</p>
                   <p className="text-muted">
-                    {item.channel} · {item.reminder_type}
+                    {item.channel} · {item.reminder_type} · {item.lang || "fr"}
                   </p>
+                  {item.status === "failed" && item.last_error ? (
+                    <p className="mt-1 text-warn">
+                      {t.notifications.outboxError}: {item.last_error}
+                    </p>
+                  ) : null}
                 </div>
-                <Badge variant={item.status === "sent" ? "active" : "warn"}>{item.status}</Badge>
+                <Badge variant={outboxBadgeVariant(item.status)}>{item.status}</Badge>
               </li>
             ))}
           </ul>

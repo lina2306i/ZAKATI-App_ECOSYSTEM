@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
     telegram_mode: str = "polling"
+    telegram_webhook_secret: str = ""
+    telegram_webhook_secret: str = ""
 
     whatsapp_mode: str = "simulated"
     whatsapp_token: str = ""

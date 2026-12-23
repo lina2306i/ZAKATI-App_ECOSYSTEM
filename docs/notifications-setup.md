@@ -17,8 +17,12 @@ Dans votre `.env` local :
 SMTP_HOST=mailpit
 SMTP_PORT=1025
 SMTP_TLS=false
+SMTP_USER=
+SMTP_PASSWORD=
 MAIL_FROM=no-reply@zakati.local
 ```
+
+> **Mailpit :** laisser `SMTP_USER` et `SMTP_PASSWORD` **vides**. Sinon `EmailChannel` tentera `SMTP.login()` et Mailpit répondra `SMTP AUTH extension not supported by server` (statut `failed` dans l'Outbox).
 
 ## 2. Créer un bot Telegram via BotFather
 
@@ -31,6 +35,21 @@ MAIL_FROM=no-reply@zakati.local
    TELEGRAM_BOT_USERNAME=zakati_dev_bot
    TELEGRAM_MODE=polling
    ```
+5. Démarrez le **worker** (polling `getUpdates` pour `/start CODE` et `/stop`) :
+   ```powershell
+   docker compose up -d worker
+   # ou en local :
+   cd backend
+   python -m app.worker
+   ```
+6. Dans l'UI `/notifications` : générer un code → envoyer `/start <CODE>` au bot → l'état passe à **Enabled** (auto-refresh). `/stop` révoque le canal.
+
+### Mode webhook (optionnel)
+```env
+TELEGRAM_MODE=webhook
+TELEGRAM_WEBHOOK_SECRET=<secret_optionnel>
+```
+Le endpoint `POST /notifications/telegram/webhook` valide l'en-tête `X-Telegram-Bot-Api-Secret-Token` si le secret est configuré.
 
 ### Régénérer un token compromis
 Si un token a été exposé par erreur :

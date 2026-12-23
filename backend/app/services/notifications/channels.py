@@ -30,30 +30,51 @@ class NotificationChannel(Protocol):
     def send(self, message: NotificationMessage) -> SendResult: ...
 
 
+def _smtp_credentials() -> tuple[str, str]:
+    """Return stripped SMTP credentials; empty strings mean no AUTH (Mailpit)."""
+    settings = get_settings()
+    user = (settings.smtp_user or "").strip()
+    password = (settings.smtp_password or "").strip()
+    return user, password
+
+
 class EmailChannel:
-    """SMTP adapter (Mailpit in local dev, external SMTP TLS in production)."""
+    """SMTP adapter (Mailpit in local dev, external SMTP TLS in production).
+
+    AUTH is attempted only when both SMTP_USER and SMTP_PASSWORD are non-empty
+    after strip — required for Mailpit which does not support SMTP AUTH.
+    """
 
     def send(self, message: NotificationMessage) -> SendResult:
         settings = get_settings()
-        if not settings.smtp_host:
+        host = (settings.smtp_host or "").strip()
+        if not host:
             return SendResult(ok=False, provider="email", detail="SMTP_HOST non configuré.")
 
         msg = EmailMessage()
-        msg["From"] = settings.mail_from or "no-reply@zakati.local"
+        msg["From"] = (settings.mail_from or "").strip() or "no-reply@zakati.local"
         msg["To"] = message.destination
         msg["Subject"] = message.subject
         msg.set_content(message.body)
 
+        user, password = _smtp_credentials()
         try:
-            with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as client:
+            with smtplib.SMTP(host, int(settings.smtp_port), timeout=10) as client:
+                client.ehlo()
                 if settings.smtp_tls:
                     client.starttls()
-                if settings.smtp_user and settings.smtp_password:
-                    client.login(settings.smtp_user, settings.smtp_password)
+                    client.ehlo()
+                # Mailpit / local SMTP: never call login without credentials.
+                if user and password:
+                    client.login(user, password)
                 client.send_message(msg)
             return SendResult(ok=True, provider="email", detail="sent")
+        except smtplib.SMTPException as exc:
+            return SendResult(ok=False, provider="email", detail=type(exc).__name__)
+        except OSError as exc:
+            return SendResult(ok=False, provider="email", detail=type(exc).__name__)
         except Exception as exc:
-            return SendResult(ok=False, provider="email", detail=str(exc))
+            return SendResult(ok=False, provider="email", detail=type(exc).__name__)
 
 
 class TelegramChannel:
@@ -83,7 +104,9 @@ class WhatsAppChannel:
 
     def send(self, message: NotificationMessage) -> SendResult:
         settings = get_settings()
-        if settings.whatsapp_mode != "cloud":
+        mode = (settings.whatsapp_mode or "simulated").strip().lower()
+        if mode != "cloud":
+            # Simulated: no network call; status treated as successfully queued/sent.
             return SendResult(ok=True, provider="whatsapp_simulated", detail="simulated_ok")
 
         if not settings.whatsapp_token or not settings.whatsapp_phone_id:
@@ -115,3 +138,13 @@ def build_default_channels() -> dict[str, NotificationChannel]:
         "telegram": TelegramChannel(),
         "whatsapp": WhatsAppChannel(),
     }
+
+
+def sanitize_outbox_error(detail: str | None) -> str | None:
+    """Strip secrets from outbox errors before returning them to the UI."""
+    if not detail:
+        return None
+    lowered = detail.lower()
+    if any(marker in lowered for marker in ("token", "password", "bearer", "secret", "api_key")):
+        return "Delivery failed (details hidden)."
+    return detail[:200]
