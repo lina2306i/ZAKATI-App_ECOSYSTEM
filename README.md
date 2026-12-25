@@ -136,3 +136,10 @@ Infrastructure et documentation de cadrage prêtes avant `US-045` :
   ```bash
   docker compose up -d db redis api mailpit
   ```
+
+### Sprint 11 : préparation
+
+Infrastructure et documentation de cadrage prêtes avant `US-052` :
+- **Architecture MCP & OAuth :** [docs/mcp-design.md](./docs/mcp-design.md)
+- **Tunnel HTTPS & MCP Inspector :** [docs/mcp-setup.md](./docs/mcp-setup.md)
+- **Règles non négociables :** `.cursor/rules/mcp.mdc`

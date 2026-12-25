@@ -34,8 +34,7 @@ class Settings(BaseSettings):
     telegram_bot_username: str = ""
     telegram_mode: str = "polling"
     telegram_webhook_secret: str = ""
-    telegram_webhook_secret: str = ""
-
+ 
     whatsapp_mode: str = "simulated"
     whatsapp_token: str = ""
     whatsapp_phone_id: str = ""
@@ -43,6 +42,13 @@ class Settings(BaseSettings):
 
     notifications_enabled: bool = False
     reminder_check_interval_minutes: int = 60
+
+    # Connecteur Claude MCP (Sprint 11 — valeurs par défaut sûres)
+    mcp_enabled: bool = False
+    mcp_public_base_url: str = ""
+    mcp_oauth_issuer: str = ""
+    mcp_token_ttl_minutes: int = 60
+    mcp_rate_limit_per_minute: int = 30
 
     @property
     def cors_origin_list(self) -> list[str]:

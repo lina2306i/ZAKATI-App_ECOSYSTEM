@@ -1,0 +1,17 @@
+---
+description: Règles non négociables pour le connecteur Claude MCP (Sprint 11).
+globs: backend/app/{mcp,api/mcp,services/mcp}/**/*.py,frontend/src/**/*.jsx
+alwaysApply: false
+---
+
+# Règles Connecteur Claude MCP (Sprint 11)
+
+1. **Lecture seule stricte** : aucun outil MCP d'écriture, de modification ou de suppression. Portée OAuth unique `zakati:read`.
+2. **Données minimales** : n'exposer aucune transaction bancaire brute, aucun identifiant bancaire, ni document téléversé.
+3. **Calculs via `zakat_engine`** : `calculate_zakat` appelle obligatoirement `zakat_engine` ; le modèle de langage ne calcule jamais lui-même.
+4. **Audit et limitation de débit** : chaque appel d'outil MCP déclenche le rate limiter (`MCP_RATE_LIMIT_PER_MINUTE`) et écrit une entrée dans `journal_audit`.
+5. **Conformité religieuse & légale** : conserver l'avertissement « ne remplace pas un mufti » et signaler explicitement les champs `to_validate`.
+6. **Multilingue & Design System** : traductions **FR / EN / AR** (RTL) obligatoires pour les écrans et descriptions de consentement ; aucun hex en dur.
+7. **Secrets hors dépôt et hors logs** : jetons OAuth stockés hachés, jamais en clair dans le code, `.env.example` ou les logs.
+8. **Tests isolés** : tester avec un faux client MCP ; aucun appel réseau réel en CI.
+9. **Discipline de livraison** : une story à la fois (`US-052` → `US-054`), tests écrits avant l'implémentation.
