@@ -1,4 +1,5 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -31,6 +32,13 @@ class LinkConnectionRequest(BaseModel):
 class TransactionUpdateRequest(BaseModel):
     category: str | None = Field(default=None, max_length=60)
     excluded: bool | None = None
+
+
+class ImportAccountToZakatRequest(BaseModel):
+    currency_action: Literal["keep_original", "convert"] = "keep_original"
+    exchange_rate: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=6)
+    rate_date: date | None = None
+    rate_source: str | None = Field(default=None, max_length=120)
 
 
 def _serialize_connection(c: BankConnection) -> dict:
@@ -195,6 +203,7 @@ async def list_bank_accounts(
 @router.post("/accounts/{account_id}/import-to-zakat", status_code=status.HTTP_201_CREATED)
 async def import_account_to_zakat(
     account_id: UUID,
+    payload: ImportAccountToZakatRequest | None = None,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
@@ -207,7 +216,19 @@ async def import_account_to_zakat(
     acc = res.scalar_one_or_none()
     if acc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Compte bancaire introuvable.")
-    return await bridge_account_to_zakat(db, user, acc)
+    opts = payload or ImportAccountToZakatRequest()
+    try:
+        return await bridge_account_to_zakat(
+            db,
+            user,
+            acc,
+            currency_action=opts.currency_action,
+            exchange_rate=opts.exchange_rate,
+            rate_date=opts.rate_date,
+            rate_source=opts.rate_source,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
 
 @router.get("/transactions")

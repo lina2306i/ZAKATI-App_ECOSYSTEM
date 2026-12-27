@@ -1,6 +1,7 @@
 import { Landmark, Link2, RefreshCw, ShieldOff, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import { useAuth } from "../AuthContext";
 import Alert from "../components/ui/Alert";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
@@ -9,7 +10,16 @@ import { Input, Select } from "../components/ui/Input";
 import { useI18n } from "../i18n/I18nContext";
 
 export default function Banking() {
+  const { user } = useAuth();
   const { t, formatMoney } = useI18n();
+  const userCurrency = (user?.devise_preferee || "TND").toUpperCase();
+  const [mismatchAcc, setMismatchAcc] = useState(null);
+  const [currencyOpts, setCurrencyOpts] = useState({
+    currency_action: "keep_original",
+    exchange_rate: "",
+    rate_date: new Date().toISOString().slice(0, 10),
+    rate_source: "",
+  });
   const [connections, setConnections] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [transactions, setTransactions] = useState([]);
@@ -97,11 +107,35 @@ export default function Banking() {
     }
   };
 
-  const onImportAccount = async (accountId) => {
+  const onImportAccount = async (acc) => {
+    const accCurr = (acc.currency || userCurrency).toUpperCase();
+    if (accCurr !== userCurrency) {
+      setMismatchAcc(acc);
+      return;
+    }
     setError("");
     setMessage("");
     try {
-      await api.importAccountToZakat(accountId);
+      await api.importAccountToZakat(acc.id);
+      setMessage(t.banking.importedBadge);
+      await loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const onConfirmMismatchImport = async (e) => {
+    e.preventDefault();
+    if (!mismatchAcc) return;
+    setError("");
+    setMessage("");
+    try {
+      const payload =
+        currencyOpts.currency_action === "convert"
+          ? currencyOpts
+          : { currency_action: "keep_original" };
+      await api.importAccountToZakat(mismatchAcc.id, payload);
+      setMismatchAcc(null);
       setMessage(t.banking.importedBadge);
       await loadAll();
     } catch (err) {
@@ -244,6 +278,89 @@ export default function Banking() {
 
           <div className="border-t border-line pt-4">
             <h2 className="mb-3 text-base font-semibold text-primary">{t.banking.accountsTitle}</h2>
+            {mismatchAcc ? (
+              <Alert variant="warn" title={t.documents.currencyMismatchTitle} className="mb-4">
+                <form onSubmit={onConfirmMismatchImport} className="space-y-2 text-xs">
+                  <p>
+                    {t.documents.currencyMismatchDesc} ({mismatchAcc.currency} ≠ {userCurrency})
+                  </p>
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
+                    <input
+                      type="radio"
+                      name="bank_curr_action"
+                      checked={currencyOpts.currency_action === "keep_original"}
+                      onChange={() =>
+                        setCurrencyOpts((p) => ({ ...p, currency_action: "keep_original" }))
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                    <span>
+                      {t.documents.keepOriginalLabel} ({mismatchAcc.currency})
+                    </span>
+                  </label>
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
+                    <input
+                      type="radio"
+                      name="bank_curr_action"
+                      checked={currencyOpts.currency_action === "convert"}
+                      onChange={() =>
+                        setCurrencyOpts((p) => ({ ...p, currency_action: "convert" }))
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                    <span>
+                      {t.documents.convertLabel} ({mismatchAcc.currency} → {userCurrency})
+                    </span>
+                  </label>
+                  {currencyOpts.currency_action === "convert" ? (
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <Input
+                        label={t.documents.rateLabel}
+                        type="number"
+                        step="0.000001"
+                        min="0.000001"
+                        required
+                        value={currencyOpts.exchange_rate}
+                        onChange={(e) =>
+                          setCurrencyOpts((p) => ({ ...p, exchange_rate: e.target.value }))
+                        }
+                      />
+                      <Input
+                        label={t.documents.rateDateLabel}
+                        type="date"
+                        required
+                        value={currencyOpts.rate_date}
+                        onChange={(e) =>
+                          setCurrencyOpts((p) => ({ ...p, rate_date: e.target.value }))
+                        }
+                      />
+                      <Input
+                        label={t.documents.rateSourceLabel}
+                        placeholder="BCT / BCE"
+                        required
+                        value={currencyOpts.rate_source}
+                        onChange={(e) =>
+                          setCurrencyOpts((p) => ({ ...p, rate_source: e.target.value }))
+                        }
+                      />
+                    </div>
+                  ) : null}
+                  <div className="flex gap-2 pt-1">
+                    <Button type="submit" className="min-h-[44px]">
+                      {t.banking.importZakatBtn}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setMismatchAcc(null)}
+                      className="min-h-[44px]"
+                    >
+                      {t.mcp.cancelBtn}
+                    </Button>
+                  </div>
+                </form>
+              </Alert>
+            ) : null}
             {accounts.length === 0 ? (
               <p className="text-xs text-muted">{t.banking.emptyAccounts}</p>
             ) : (
@@ -261,7 +378,7 @@ export default function Banking() {
                       {acc.zakat_imported ? (
                         <Badge variant="active">{t.banking.importedBadge}</Badge>
                       ) : (
-                        <Button variant="secondary" onClick={() => onImportAccount(acc.id)}>
+                        <Button variant="secondary" onClick={() => onImportAccount(acc)}>
                           {t.banking.importZakatBtn}
                         </Button>
                       )}

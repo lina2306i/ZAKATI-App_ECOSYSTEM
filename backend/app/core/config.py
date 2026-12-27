@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,6 +50,11 @@ class Settings(BaseSettings):
     mcp_oauth_issuer: str = ""
     mcp_token_ttl_minutes: int = 60
     mcp_rate_limit_per_minute: int = 30
+
+    @field_validator("telegram_bot_token", mode="before")
+    @classmethod
+    def _strip_telegram_token(cls, v: object) -> str:
+        return str(v).strip() if v is not None else ""
 
     @property
     def cors_origin_list(self) -> list[str]:

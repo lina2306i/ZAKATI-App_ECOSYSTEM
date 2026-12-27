@@ -10,9 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Actif, BankAccount, BankConnection, BankTransaction, RevenuDepense, User
-from app.models.enums import AssetType, FluxType
+from app.models.enums import AssetType, AuditAction, FluxType
+from app.services.audit import write_audit
 from app.services.banking.provider import BankingProvider, MockBankingProvider
 from app.services.doc_crypto import decrypt_document_bytes, encrypt_document_bytes
+from app.services.ocr_service import sanitize_text
 
 CATEGORY_RULES: dict[str, tuple[str, ...]] = {
     "salaire": ("salaire", "paie", "salary", "payroll", "راتب"),
@@ -150,12 +152,20 @@ async def import_csv_statement(
 
     imported = 0
     duplicates = 0
+    user_curr = (user.devise_preferee or "TND").upper()
+    detected_currencies: set[str] = set()
+    currency_mismatches = 0
     for row in reader:
         raw_date = (row.get("date") or row.get("tx_date") or "").strip()
-        merchant = (row.get("merchant") or row.get("label") or row.get("libelle") or "").strip()
+        merchant = sanitize_text(row.get("merchant") or row.get("label") or row.get("libelle") or "", max_length=160)
         raw_amt = (row.get("amount") or row.get("montant") or "").strip().replace(",", ".")
+        row_curr = sanitize_text(row.get("currency") or row.get("devise") or "", max_length=6).upper() or user_curr
         if not raw_date or not merchant or not raw_amt:
             continue
+
+        detected_currencies.add(row_curr)
+        if row_curr != user_curr:
+            currency_mismatches += 1
 
         amt_val = Decimal(raw_amt)
         direction = (row.get("direction") or ("credit" if amt_val > 0 and row.get("direction") == "credit" else "debit")).strip().lower()
@@ -163,7 +173,7 @@ async def import_csv_statement(
             amt_val = abs(amt_val)
             direction = "debit"
 
-        sig = hashlib.sha256(f"{raw_date}|{merchant.lower()}|{amt_val}|{direction}".encode("utf-8")).hexdigest()[:24]
+        sig = hashlib.sha256(f"{raw_date}|{merchant.lower()}|{amt_val}|{row_curr}|{direction}".encode("utf-8")).hexdigest()[:24]
         ext_id = f"csv_{sig}"
         if ext_id in existing_ext_ids:
             duplicates += 1
@@ -178,7 +188,7 @@ async def import_csv_statement(
                 tx_date=date.fromisoformat(raw_date),
                 merchant=merchant[:160],
                 amount=amt_val.quantize(Decimal("0.001")),
-                currency=user.devise_preferee or "TND",
+                currency=row_curr,
                 direction=direction if direction in {"credit", "debit"} else "debit",
                 status="posted",
                 category=categorize_transaction(merchant, direction),
@@ -187,34 +197,83 @@ async def import_csv_statement(
         imported += 1
 
     await db.commit()
-    return {"imported": imported, "duplicates_skipped": duplicates}
+    return {
+        "imported": imported,
+        "duplicates_skipped": duplicates,
+        "detected_currencies": sorted(detected_currencies),
+        "currency_mismatches": currency_mismatches,
+        "user_currency": user_curr,
+    }
 
 
-async def bridge_account_to_zakat(db: AsyncSession, user: User, account: BankAccount) -> dict:
+async def bridge_account_to_zakat(
+    db: AsyncSession,
+    user: User,
+    account: BankAccount,
+    *,
+    currency_action: str = "keep_original",
+    exchange_rate: Decimal | None = None,
+    rate_date: date | None = None,
+    rate_source: str | None = None,
+) -> dict:
     """Explicit bridge: import a bank account balance into Actif or RevenuDepense (debt) without overwriting manual entries."""
+    user_curr = (user.devise_preferee or "TND").upper()
+    acc_curr = (account.currency or user_curr).upper()
+    final_amount = account.balance
+    target_currency = acc_curr
+
+    if acc_curr != user_curr and currency_action == "convert":
+        if not exchange_rate or exchange_rate <= 0 or not rate_date or not (rate_source or "").strip():
+            raise ValueError("Taux de change, date et source obligatoires pour convertir la devise.")
+        final_amount = (account.balance * exchange_rate).quantize(Decimal("0.001"))
+        target_currency = user_curr
+
+    if acc_curr != user_curr:
+        await write_audit(
+            db,
+            action=AuditAction.CALCULATION_CREATE,
+            utilisateur_id=user.id,
+            details={
+                "source": "banking_zakat_bridge",
+                "account_id": str(account.id),
+                "detected_currency": acc_curr,
+                "user_currency": user_curr,
+                "currency_action": currency_action,
+                "exchange_rate": str(exchange_rate) if exchange_rate else None,
+                "rate_date": rate_date.isoformat() if rate_date else None,
+                "rate_source": sanitize_text(rate_source or "", max_length=80) or None,
+            },
+        )
+
     if account.account_type == "loan":
         debt = RevenuDepense(
             utilisateur_id=user.id,
             type_flux=FluxType.DETTE,
             categorie="court_terme",
-            montant=account.balance,
+            montant=final_amount,
             est_deductible=True,
             date_operation=date.today(),
-            notes=f"Import bancaire ({account.name})",
+            notes=f"Import bancaire ({account.name}) [{target_currency}]",
         )
         db.add(debt)
         account.zakat_imported = True
         await db.commit()
         await db.refresh(debt)
-        return {"target": "debt", "id": str(debt.id), "montant": str(debt.montant)}
+        return {
+            "target": "debt",
+            "id": str(debt.id),
+            "montant": str(debt.montant),
+            "currency": target_currency,
+            "currency_action": currency_action,
+        }
 
     asset_type = AssetType.SAVINGS if account.account_type == "savings" else AssetType.BANK
     asset = Actif(
         utilisateur_id=user.id,
         type_actif=asset_type,
         precision_sous_type=account.name,
-        unite=account.currency,
-        valeur_monetaire=account.balance,
+        unite=target_currency,
+        valeur_monetaire=final_amount,
         soumis_uruf=False,
         date_acquisition=None,
     )
@@ -222,4 +281,11 @@ async def bridge_account_to_zakat(db: AsyncSession, user: User, account: BankAcc
     account.zakat_imported = True
     await db.commit()
     await db.refresh(asset)
-    return {"target": "asset", "id": str(asset.id), "type_actif": asset.type_actif.value, "valeur_monetaire": str(asset.valeur_monetaire)}
+    return {
+        "target": "asset",
+        "id": str(asset.id),
+        "type_actif": asset.type_actif.value,
+        "valeur_monetaire": str(asset.valeur_monetaire),
+        "currency": target_currency,
+        "currency_action": currency_action,
+    }
