@@ -124,7 +124,8 @@ backend/          FastAPI, modèles SQLAlchemy, Alembic, zakat_engine
   - Migration `0005` (`bank_connections`, `bank_accounts`, `bank_transactions`) avec chiffrement Fernet des jetons et isolation stricte `utilisateur_id`
   - Interface `BankingProvider` + `MockBankingProvider` (comptes courants, épargne, dettes), synchronisation idempotente (`pending` → `posted`), pont explicite vers `Actif`/`RevenuDepense`, import CSV avec déduplication
   - Routes `/banking/*` et page React `/banking` (FR/EN/AR + RTL)
-- **Prochaines étapes (Sprints 11+)** : connecteur Claude MCP, site vitrine complet (`US-052` à `US-059`).
+- **Sprint 11 (US-052 à US-054)** : Connecteur Claude (MCP) en lecture seule + OAuth 2.0 + canal de préférences `/notifications`.
+- **Sprint 12 (Post-MVP, US-056 à US-059)** : Site vitrine complet (`Home.jsx` avec *Al-Baqarah 2:43*, grille `01`–`06`, *About Zakat*, *Donation Ways*, *About Zakati*, FAQ, Community, Download, Contact Us), navigation vitrine & footer 4 colonnes (`Layout.jsx`), pages légales (`/privacy`, `/terms`, `/sitemap`), bandeau cookies paramétrable, modale de sortie lien externe et [docs/roadmap-plateforme.md](./docs/roadmap-plateforme.md).
 
 ### Sprint 9 : préparation
 

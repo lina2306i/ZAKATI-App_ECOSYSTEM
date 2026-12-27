@@ -15,8 +15,11 @@ import Institution from "./pages/Institution";
 import Login from "./pages/Login";
 import Notifications from "./pages/Notifications";
 import OAuthConsent from "./pages/OAuthConsent";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
 import Profile from "./pages/Profile";
 import Register from "./pages/Register";
+import Sitemap from "./pages/Sitemap";
+import TermsOfService from "./pages/TermsOfService";
 import ZakatResult from "./pages/ZakatResult";
 
 export default function App() {
@@ -29,6 +32,9 @@ export default function App() {
               <Route index element={<Home />} />
               <Route path="login" element={<Login />} />
               <Route path="register" element={<Register />} />
+              <Route path="privacy" element={<PrivacyPolicy />} />
+              <Route path="terms" element={<TermsOfService />} />
+              <Route path="sitemap" element={<Sitemap />} />
               <Route
                 path="oauth/consent"
                 element={
