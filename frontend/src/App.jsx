@@ -14,6 +14,7 @@ import Home from "./pages/Home";
 import Institution from "./pages/Institution";
 import Login from "./pages/Login";
 import Notifications from "./pages/Notifications";
+import OAuthConsent from "./pages/OAuthConsent";
 import Profile from "./pages/Profile";
 import Register from "./pages/Register";
 import ZakatResult from "./pages/ZakatResult";
@@ -28,6 +29,14 @@ export default function App() {
               <Route index element={<Home />} />
               <Route path="login" element={<Login />} />
               <Route path="register" element={<Register />} />
+              <Route
+                path="oauth/consent"
+                element={
+                  <ProtectedRoute>
+                    <OAuthConsent />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="profile"
                 element={

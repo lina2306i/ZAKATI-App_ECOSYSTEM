@@ -210,6 +210,20 @@ export const api = {
     if (!response.ok) throw new Error(data?.detail || "Import CSV impossible.");
     return data;
   },
+  oauthConsentDecision: (body) =>
+    request("/oauth/authorize/consent", { method: "POST", body: JSON.stringify(body) }),
+  listMcpGrants: () => request("/oauth/grants"),
+  revokeMcpGrant: (grantId) =>
+    request(`/oauth/grants/${grantId}`, { method: "DELETE" }),
+  mcpChannelStatus: () => request("/notifications/mcp"),
+  saveMcpPreconsent: (body) =>
+    request("/notifications/mcp/consent", { method: "POST", body: JSON.stringify(body) }),
+  updateMcpGrantReminderTypes: (grantId, allowed_reminder_types) =>
+    request(`/notifications/mcp/grants/${grantId}/reminder-types`, {
+      method: "PUT",
+      body: JSON.stringify({ allowed_reminder_types }),
+    }),
+  revokeMcpChannel: () => request("/notifications/mcp/revoke", { method: "POST" }),
 };
 
 export function saveTokens(tokens) {

@@ -3,6 +3,7 @@ import {
   ChevronUp,
   Edit3,
   FileCheck2,
+  KeyRound,
   Shield,
   Sparkles,
   Trash2,
@@ -42,6 +43,48 @@ export default function Profile() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mcpGrants, setMcpGrants] = useState([]);
+  const [mcpNotice, setMcpNotice] = useState("");
+  const [mcpError, setMcpError] = useState("");
+  const [confirmRevokeId, setConfirmRevokeId] = useState(null);
+  const [revokingId, setRevokingId] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listMcpGrants()
+      .then((data) => {
+        if (active && Array.isArray(data)) setMcpGrants(data);
+      })
+      .catch(() => {
+        /* MCP may be disabled (404) when MCP_ENABLED=false; ignore silently */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const onRevokeMcp = async (grantId) => {
+    setMcpNotice("");
+    setMcpError("");
+    setRevokingId(grantId);
+    try {
+      const res = await api.revokeMcpGrant(grantId);
+      setMcpGrants((prev) =>
+        prev.map((g) =>
+          g.id === grantId
+            ? { ...g, revoked_at: res.revoked_at || new Date().toISOString() }
+            : g,
+        ),
+      );
+      setConfirmRevokeId(null);
+      setMcpNotice(t.mcp.revokedMsg);
+    } catch (err) {
+      setMcpError(err.message || t.mcp.grantsError);
+    } finally {
+      setRevokingId(null);
+    }
+  };
 
   const syncFromUser = (u) => {
     setForm({
@@ -333,6 +376,96 @@ export default function Profile() {
                     </Button>
                   </div>
                 </Alert>
+              )}
+            </div>
+          </Card>
+
+          <Card>
+            <div className="space-y-4 text-start">
+              <div className="flex items-center gap-2 text-base font-semibold text-primary">
+                <KeyRound className="h-4 w-4 text-gold-text" strokeWidth={1.5} aria-hidden="true" />
+                <h2>{t.mcp.grantsTitle}</h2>
+              </div>
+              <p className="text-sm text-muted">{t.mcp.grantsDesc}</p>
+
+              {mcpNotice ? <Alert variant="success">{mcpNotice}</Alert> : null}
+              {mcpError ? <Alert variant="error">{mcpError}</Alert> : null}
+
+              {mcpGrants.length === 0 ? (
+                <p className="rounded-z border border-line bg-cream p-3 text-xs text-muted">
+                  {t.mcp.emptyGrants}
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {mcpGrants.map((grant) => {
+                    const isRevoked = Boolean(grant.revoked_at);
+                    const locale = lang === "ar" ? "ar-TN" : lang === "en" ? "en-GB" : "fr-TN";
+                    const consentedDate = grant.consented_at
+                      ? new Date(grant.consented_at).toLocaleDateString(locale)
+                      : "—";
+                    const lastUsedDate = grant.last_used_at
+                      ? new Date(grant.last_used_at).toLocaleString(locale)
+                      : t.mcp.neverUsed;
+                    return (
+                      <li
+                        key={grant.id}
+                        className="rounded-z border border-line bg-cream p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-ink">{grant.client_name}</p>
+                            <p className="font-mono text-xs text-muted">{grant.scope}</p>
+                          </div>
+                          <Badge variant={isRevoked ? "danger" : "active"}>
+                            {isRevoked ? t.mcp.statusRevoked : t.mcp.statusActive}
+                          </Badge>
+                        </div>
+                        <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                          <div>
+                            <dt className="text-muted">{t.mcp.consentedAt}</dt>
+                            <dd className="font-mono text-ink tabular-nums">{consentedDate}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted">{t.mcp.lastUsedAt}</dt>
+                            <dd className="font-mono text-ink tabular-nums">{lastUsedDate}</dd>
+                          </div>
+                        </dl>
+                        {!isRevoked ? (
+                          confirmRevokeId === grant.id ? (
+                            <Alert variant="error" title={t.mcp.revokeConfirm}>
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                <Button
+                                  variant="danger"
+                                  onClick={() => onRevokeMcp(grant.id)}
+                                  disabled={revokingId === grant.id}
+                                  className="min-h-[44px]"
+                                >
+                                  {t.mcp.revokeBtn}
+                                </Button>
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => setConfirmRevokeId(null)}
+                                  disabled={revokingId === grant.id}
+                                  className="min-h-[44px]"
+                                >
+                                  {t.mcp.cancelBtn}
+                                </Button>
+                              </div>
+                            </Alert>
+                          ) : (
+                            <Button
+                              variant="danger"
+                              onClick={() => setConfirmRevokeId(grant.id)}
+                              className="min-h-[44px]"
+                            >
+                              {t.mcp.revokeBtn}
+                            </Button>
+                          )
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </div>
           </Card>

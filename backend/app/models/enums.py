@@ -35,3 +35,4 @@ class AuditAction(str, enum.Enum):
     CALCULATION_UPDATE = "calculation_update"
     ACCOUNT_DELETE = "account_delete"
     ADMIN_ACTION = "admin_action"
+    MCP_TOOL_CALL = "mcp_tool_call"

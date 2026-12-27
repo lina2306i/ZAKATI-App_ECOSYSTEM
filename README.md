@@ -137,9 +137,13 @@ Infrastructure et documentation de cadrage prêtes avant `US-045` :
   docker compose up -d db redis api mailpit
   ```
 
-### Sprint 11 : préparation
+### Sprint 11 : Connecteur Claude MCP (`US-052`, `US-053` et `US-054` livrées)
 
-Infrastructure et documentation de cadrage prêtes avant `US-052` :
+Socle du serveur MCP distant en lecture seule + OAuth 2.0 (`US-052`), outils métier (`US-053`) et canal de préférences (`US-054`) :
+- **Serveur MCP (`/mcp`) :** SDK officiel `mcp` (`FastMCP`, transport Streamable HTTP), monté conditionnellement quand `MCP_ENABLED=true` (`404` sinon), exposant exactement 3 outils `readOnlyHint=true` : `get_upcoming_reminders`, `get_zakat_summary`, `calculate_zakat` (via `zakat_engine`, sans écriture en base ni texte libre utilisateur).
+- **Préférences & guide (`/notifications`, migration `0007`) :** carte **Claude (MCP)** (canal consultatif, consentement préalable, sélection des types de rappels par grant en direct, révocation en cascade des grants et jetons, et guide intégré **Connecter Zakati à Claude** en FR/EN/AR + RTL).
+- **OAuth 2.0 + DCR + PKCE S256 :** métadonnées `.well-known/oauth-authorization-server` et `.well-known/oauth-protected-resource`, liste blanche stricte `https://claude.ai/api/mcp/auth_callback`, rotation des refresh tokens (`offline_access`), jetons hachés SHA-256 en base (migration `0006`), rate limiting par grant et audit `AuditAction.MCP_TOOL_CALL`.
+- **UI React (FR/EN/AR + RTL) :** écran de consentement `/oauth/consent` et section **Accès Claude (MCP)** dans `/profile` pour révoquer les accès.
 - **Architecture MCP & OAuth :** [docs/mcp-design.md](./docs/mcp-design.md)
 - **Tunnel HTTPS & MCP Inspector :** [docs/mcp-setup.md](./docs/mcp-setup.md)
 - **Règles non négociables :** `.cursor/rules/mcp.mdc`

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, Enum, String, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -30,6 +30,8 @@ class User(Base):
 
     consentement_rgpd: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     date_consentement: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mcp_preconsent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mcp_default_reminder_types: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     date_creation: Mapped[datetime] = mapped_column(

@@ -1,4 +1,15 @@
-import { Bell, Mail, MessageCircle, Play, RefreshCw, Send } from "lucide-react";
+import {
+  Bell,
+  Bot,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Mail,
+  MessageCircle,
+  Play,
+  RefreshCw,
+  Send,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import Alert from "../components/ui/Alert";
@@ -35,6 +46,17 @@ export default function Notifications() {
   const [loading, setLoading] = useState(false);
   const pollRef = useRef(null);
 
+  const [mcpData, setMcpData] = useState(null);
+  const [mcpUnavailable, setMcpUnavailable] = useState(false);
+  const [mcpConsentChecked, setMcpConsentChecked] = useState(false);
+  const [mcpPreTypes, setMcpPreTypes] = useState(REMINDER_TYPES);
+  const [grantTypesMap, setGrantTypesMap] = useState({});
+  const [mcpGuideOpen, setMcpGuideOpen] = useState(false);
+  const [waitingClaude, setWaitingClaude] = useState(false);
+  const [confirmRevokeClaude, setConfirmRevokeClaude] = useState(false);
+  const [confirmRevokeGrantId, setConfirmRevokeGrantId] = useState(null);
+  const claudePollRef = useRef(null);
+
   const load = useCallback(async () => {
     try {
       const [prefsData, outboxList] = await Promise.all([
@@ -48,6 +70,22 @@ export default function Notifications() {
       }
       setMatrix(map);
       setOutbox(outboxList);
+      try {
+        const mcpStatus = await api.mcpChannelStatus();
+        setMcpData(mcpStatus);
+        setMcpUnavailable(!mcpStatus?.mcp_enabled_on_server);
+        if (Array.isArray(mcpStatus?.default_reminder_types)) {
+          setMcpPreTypes(mcpStatus.default_reminder_types);
+        }
+        const gMap = {};
+        for (const g of mcpStatus?.grants || []) {
+          gMap[g.id] = g.allowed_reminder_types || REMINDER_TYPES;
+        }
+        setGrantTypesMap(gMap);
+      } catch {
+        setMcpUnavailable(true);
+        setMcpData(null);
+      }
       return prefsData;
     } catch (err) {
       setError(err.message);
@@ -79,6 +117,126 @@ export default function Notifications() {
       if (pollRef.current) clearInterval(pollRef.current);
     };
   }, [waitingTelegram, load, t.notifications.telegramLinkedMsg]);
+
+  useEffect(() => {
+    if (!waitingClaude) {
+      if (claudePollRef.current) {
+        clearInterval(claudePollRef.current);
+        claudePollRef.current = null;
+      }
+      return undefined;
+    }
+    claudePollRef.current = setInterval(async () => {
+      try {
+        const mcpStatus = await api.mcpChannelStatus();
+        setMcpData(mcpStatus);
+        if (mcpStatus?.channel_enabled) {
+          setWaitingClaude(false);
+          await load();
+        }
+      } catch {
+        /* ignore transient */
+      }
+    }, 4000);
+    return () => {
+      if (claudePollRef.current) clearInterval(claudePollRef.current);
+    };
+  }, [waitingClaude, load]);
+
+  const toggleMcpPreType = (rtype) => {
+    setMcpPreTypes((prev) =>
+      prev.includes(rtype) ? prev.filter((item) => item !== rtype) : [...prev, rtype],
+    );
+  };
+
+  const toggleGrantType = (grantId, rtype) => {
+    setGrantTypesMap((prev) => {
+      const current = prev[grantId] || [];
+      const next = current.includes(rtype)
+        ? current.filter((item) => item !== rtype)
+        : [...current, rtype];
+      return { ...prev, [grantId]: next };
+    });
+  };
+
+  const onActivateClaude = async () => {
+    setError("");
+    setMessage("");
+    setLoading(true);
+    try {
+      await api.saveMcpPreconsent({
+        consentement_explicite: mcpConsentChecked,
+        allowed_reminder_types: mcpPreTypes,
+      });
+      setMessage(t.notifications.claudeSavedConsentMsg);
+      setMcpGuideOpen(true);
+      setWaitingClaude(true);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onSaveGrantTypes = async (grantId) => {
+    setError("");
+    setMessage("");
+    setLoading(true);
+    try {
+      await api.updateMcpGrantReminderTypes(grantId, grantTypesMap[grantId] || []);
+      setMessage(t.notifications.claudeSavedTypesMsg);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRevokeClaudeChannel = async () => {
+    setError("");
+    setMessage("");
+    setLoading(true);
+    try {
+      await api.revokeMcpChannel();
+      setConfirmRevokeClaude(false);
+      setWaitingClaude(false);
+      setMcpConsentChecked(false);
+      setMessage(t.notifications.claudeRevokedMsg);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRevokeSingleGrant = async (grantId) => {
+    setError("");
+    setMessage("");
+    setLoading(true);
+    try {
+      await api.revokeMcpGrant(grantId);
+      setConfirmRevokeGrantId(null);
+      setMessage(t.mcp.revokedMsg);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onCopyConnectorUrl = async () => {
+    if (!mcpData?.connector_url) return;
+    try {
+      await navigator.clipboard.writeText(mcpData.connector_url);
+      setMessage(t.notifications.claudeCopiedMsg);
+    } catch {
+      setMessage(mcpData.connector_url);
+    }
+  };
 
   const togglePref = (rtype, ch) => {
     const key = `${rtype}:${ch}`;
@@ -213,7 +371,7 @@ export default function Notifications() {
       {message ? <Alert variant="success">{message}</Alert> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
         <Card>
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-2 font-semibold text-primary">
@@ -315,7 +473,281 @@ export default function Notifications() {
             )}
           </div>
         </Card>
+
+        <Card className={mcpUnavailable ? "bg-cream opacity-75" : ""}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 font-semibold text-primary">
+              <Bot className="h-4 w-4 text-gold-text" strokeWidth={1.5} aria-hidden="true" />
+              <span>{t.notifications.claudeLabel}</span>
+            </span>
+            <Badge
+              variant={
+                mcpUnavailable
+                  ? "neutral"
+                  : mcpData?.channel_enabled
+                    ? "active"
+                    : mcpData?.pre_consented_at
+                      ? "warn"
+                      : "neutral"
+              }
+            >
+              {mcpUnavailable
+                ? t.notifications.claudeUnavailable
+                : mcpData?.channel_enabled
+                  ? t.notifications.consented
+                  : mcpData?.pre_consented_at
+                    ? t.notifications.claudePending
+                    : t.notifications.notConsented}
+            </Badge>
+          </div>
+          <p className="mt-2 text-xs text-muted">{t.notifications.claudeConsultativeNote}</p>
+
+          {mcpUnavailable ? (
+            <p className="mt-3 text-xs text-muted">{t.notifications.claudeUnavailableDesc}</p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {!mcpData?.channel_enabled ? (
+                <div className="space-y-2.5">
+                  <label className="flex min-h-[44px] cursor-pointer items-start gap-2 rounded-z border border-line bg-cream p-2.5 text-xs text-ink">
+                    <input
+                      type="checkbox"
+                      checked={mcpConsentChecked || Boolean(mcpData?.pre_consented_at)}
+                      onChange={(e) => setMcpConsentChecked(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                    />
+                    <span>{t.notifications.claudeConsentText}</span>
+                  </label>
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted">
+                      {t.notifications.claudeTypesSelectorTitle}
+                    </p>
+                    {REMINDER_TYPES.map((rtype) => (
+                      <label
+                        key={rtype}
+                        className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs text-ink"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={mcpPreTypes.includes(rtype)}
+                          onChange={() => toggleMcpPreType(rtype)}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        <span>{t.notifications.types[rtype]}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={onActivateClaude}
+                    disabled={loading || (!mcpConsentChecked && !mcpData?.pre_consented_at)}
+                    className="min-h-[44px] w-full"
+                  >
+                    {t.notifications.claudeActivateBtn}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {!confirmRevokeClaude ? (
+                    <Button
+                      variant="danger"
+                      onClick={() => setConfirmRevokeClaude(true)}
+                      className="min-h-[44px] w-full"
+                    >
+                      {t.notifications.claudeRevokeAllBtn}
+                    </Button>
+                  ) : (
+                    <Alert variant="error" title={t.notifications.claudeRevokeAllConfirm}>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button
+                          variant="danger"
+                          onClick={onRevokeClaudeChannel}
+                          disabled={loading}
+                          className="min-h-[44px]"
+                        >
+                          {t.notifications.revokeBtn}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => setConfirmRevokeClaude(false)}
+                          disabled={loading}
+                          className="min-h-[44px]"
+                        >
+                          {t.mcp.cancelBtn}
+                        </Button>
+                      </div>
+                    </Alert>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
       </div>
+
+      {!mcpUnavailable ? (
+        <Card>
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setMcpGuideOpen((prev) => !prev)}
+              aria-expanded={mcpGuideOpen}
+              className="flex min-h-[44px] w-full items-center justify-between gap-3 text-start"
+            >
+              <span className="flex items-center gap-2 text-base font-semibold text-primary">
+                <Bot className="h-4 w-4 text-gold-text" strokeWidth={1.5} aria-hidden="true" />
+                <span>{t.notifications.claudeGuideTitle}</span>
+              </span>
+              {mcpGuideOpen ? (
+                <ChevronUp className="h-4 w-4 text-muted" strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-muted" strokeWidth={1.5} aria-hidden="true" />
+              )}
+            </button>
+
+            {mcpData?.connector_url ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-z border border-line bg-cream p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-muted">{t.notifications.claudeConnectorUrlLabel}</p>
+                  <p className="truncate font-mono text-xs text-ink">{mcpData.connector_url}</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={onCopyConnectorUrl}
+                  className="min-h-[44px]"
+                >
+                  <Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  <span>{t.notifications.claudeCopyBtn}</span>
+                </Button>
+              </div>
+            ) : null}
+
+            {mcpGuideOpen ? (
+              <div className="space-y-4 border-t border-line pt-4 text-sm">
+                <ol className="list-decimal space-y-2 ps-5 text-xs text-ink">
+                  {t.notifications.claudeGuideSteps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-z border border-dashed border-line bg-cream p-4 text-center text-xs text-muted">
+                    {t.notifications.claudeGuideScreenshotsTitle} · 1/2
+                  </div>
+                  <div className="rounded-z border border-dashed border-line bg-cream p-4 text-center text-xs text-muted">
+                    {t.notifications.claudeGuideScreenshotsTitle} · 2/2
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Alert variant="info">{t.notifications.claudeGuideFreeNote}</Alert>
+                  <Alert variant="info">{t.notifications.claudeGuideTunnelNote}</Alert>
+                  <Alert variant="info">{t.notifications.claudeGuideRevokeNote}</Alert>
+                  <Alert variant="warn">{t.notifications.claudeGuideWarning}</Alert>
+                </div>
+              </div>
+            ) : null}
+
+            {(mcpData?.grants || []).length > 0 ? (
+              <div className="space-y-3 border-t border-line pt-4">
+                <h3 className="text-sm font-semibold text-primary">{t.mcp.grantsTitle}</h3>
+                <ul className="space-y-3">
+                  {mcpData.grants.map((g) => {
+                    const locale = lang === "ar" ? "ar-TN" : lang === "en" ? "en-GB" : "fr-TN";
+                    const consented = g.consented_at
+                      ? new Date(g.consented_at).toLocaleDateString(locale)
+                      : "—";
+                    const lastUsed = g.last_used_at
+                      ? new Date(g.last_used_at).toLocaleString(locale)
+                      : t.mcp.neverUsed;
+                    const selected = grantTypesMap[g.id] || [];
+                    return (
+                      <li
+                        key={g.id}
+                        className="space-y-3 rounded-z border border-line bg-cream p-4 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-ink">{g.client_name}</span>
+                          <Badge variant="active">{t.mcp.statusActive}</Badge>
+                        </div>
+                        <dl className="grid gap-2 sm:grid-cols-2">
+                          <div>
+                            <dt className="text-muted">{t.mcp.consentedAt}</dt>
+                            <dd className="font-mono text-ink tabular-nums">{consented}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted">{t.mcp.lastUsedAt}</dt>
+                            <dd className="font-mono text-ink tabular-nums">{lastUsed}</dd>
+                          </div>
+                        </dl>
+                        <div className="space-y-1.5 border-t border-line pt-2">
+                          <p className="font-medium text-primary">
+                            {t.notifications.claudeTypesSelectorTitle}
+                          </p>
+                          <div className="grid gap-1 sm:grid-cols-2">
+                            {REMINDER_TYPES.map((rtype) => (
+                              <label
+                                key={rtype}
+                                className="flex min-h-[44px] cursor-pointer items-center gap-2 text-ink"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selected.includes(rtype)}
+                                  onChange={() => toggleGrantType(g.id, rtype)}
+                                  className="h-4 w-4 accent-primary"
+                                />
+                                <span>{t.notifications.types[rtype]}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            onClick={() => onSaveGrantTypes(g.id)}
+                            disabled={loading}
+                            className="min-h-[44px]"
+                          >
+                            {t.notifications.claudeSaveTypesBtn}
+                          </Button>
+                          {confirmRevokeGrantId === g.id ? (
+                            <>
+                              <Button
+                                variant="danger"
+                                onClick={() => onRevokeSingleGrant(g.id)}
+                                disabled={loading}
+                                className="min-h-[44px]"
+                              >
+                                {t.mcp.revokeBtn}
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                onClick={() => setConfirmRevokeGrantId(null)}
+                                disabled={loading}
+                                className="min-h-[44px]"
+                              >
+                                {t.mcp.cancelBtn}
+                              </Button>
+                            </>
+                          ) : (
+                            <Button
+                              variant="danger"
+                              onClick={() => setConfirmRevokeGrantId(g.id)}
+                              className="min-h-[44px]"
+                            >
+                              {t.mcp.revokeBtn}
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        </Card>
+      ) : null}
 
       <Card zellige>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

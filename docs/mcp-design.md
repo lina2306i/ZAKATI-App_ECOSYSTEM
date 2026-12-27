@@ -1,6 +1,6 @@
 # Conception du Connecteur Claude (MCP) — Zakati (Sprint 11)
 
-> Document d'architecture (étape 0 de préparation). Aucun modèle, migration ni endpoint MCP n'est encore implémenté.
+> Document d'architecture mis à jour pour **US-053** : les trois outils MCP en lecture seule (`get_upcoming_reminders`, `get_zakat_summary`, `calculate_zakat`) sont exposés sur `/mcp` (l'outil de test `ping` d'US-052 a été retiré).
 
 ## 1. Positionnement et transport
 
@@ -20,11 +20,11 @@
 
 ## 3. Outils MCP prévus (lecture seule & données minimales)
 
-> **Données minimales strictes :** aucune transaction bancaire brute, aucun identifiant bancaire, ni document téléversé n'est exposé.
+> **Données minimales strictes & anti-injection de prompt :** aucune transaction bancaire brute, aucun identifiant bancaire, aucun document téléversé, ni **aucun texte libre saisi par l'utilisateur** (nom de créancier, libellé d'actif) n'est exposé en sortie. Toutes les sorties sont des champs structurés et des libellés issus de modèles fixes. Chaque outil déclare l'annotation `readOnlyHint=true`.
 
-| Outil MCP | Rôle | Entrées | Sorties minimales |
+| Outil MCP | Rôle | Entrées | Sorties réelles |
 | :--- | :--- | :--- | :--- |
-| **`get_upcoming_reminders`** | Consulte les rappels à venir (si le canal `claude_mcp` est activé par l'utilisateur) | Optionnel : `lang` (`fr`/`en`/`ar`) | Liste des rappels (`nisab_approaching`, `hawl_due`, `monthly_savings`, `allocation_not_validated`) sans montants sensibles |
+| **`get_upcoming_reminders`** | Consulte les rappels à venir (réutilise `engine.py`, filtré par `allowed_reminder_types` du grant) | Optionnel : `lang` (`fr`/`en`/`ar`) | `{lang, reminders: [{type, due_date, status, label, level?}], message}` — niveau qualitatif (`proche`/`atteint`), **jamais** de montant |
 | **`get_zakat_summary`** | Retourne le dernier calcul enregistré | Optionnel : `lang` | Date, pays/autorité, assiette nette, montant Zakat, statut `to_validate`, source, **avertissement mufti** |
 | **`calculate_zakat`** | Calcule la Zakat à la demande via `zakat_engine` (le LLM ne calcule jamais lui-même). Les valeurs viennent de l'utilisateur dans la conversation, jamais de la base (aucune lecture des actifs enregistrés). |Voir §3.1 | Résultat `zakat_engine`, étapes, champs `to_validate`, scénarios alternatifs, source officielle, **avertissement mufti** |
 
@@ -59,16 +59,12 @@ Règles :
 
 ## 4. Modèles de données prévus (description conceptuelle)
 
-> **Migration Alembic prévue :** `alembic heads` est actuellement à **`0005`** (Sprint 10). La future migration MCP portera donc l'identifiant **`0006`**.
+> **Migration Alembic :** `0006` (`0006_sprint11_mcp_oauth.py`, révise `0005`).
 
-- **`McpClientGrant`** : consentement OAuth accordé par l'utilisateur (`utilisateur_id`, `client_name`, `scope`=`zakati:read`, `allowed_reminder_types`, `consented_at`, `revoked_at`).
-- **`McpAccessToken`** : jeton d'accès haché (`grant_id`, `token_hash`, `expires_at`, `revoked_at`, `last_used_at`).
-- **`McpAuditEntry`** :  
-**Audit unifié :** chaque appel d'outil MCP écrit une ligne dans `journal_audit` existant, avec une nouvelle valeur d'énumération `AuditAction.MCP_TOOL_CALL`. Le champ de détails contient uniquement : `tool_name`, `status` (`ok` / `rate_limited` / `denied` / `error`), `grant_id`. Il ne contient **jamais** de montant, de jeton ni de contenu renvoyé. Avantage : une seule source d'audit, moins de code, mêmes requêtes d'administration.
-**Modèles de la migration `0006` :** `McpClientGrant` et `McpAccessToken`
-uniquement, plus l'ajout de `MCP_TOOL_CALL` à l'énumération `AuditAction`
-(attention : l'ajout d'une valeur à un `ENUM` PostgreSQL exige une
-instruction `ALTER TYPE ... ADD VALUE` dans la migration Alembic).
+- **`McpOAuthClient`** : client OAuth enregistré via DCR (`client_id`, `client_name`, `redirect_uris`, `cree_le`). Seule `https://claude.ai/api/mcp/auth_callback` est acceptée.
+- **`McpClientGrant`** : consentement OAuth accordé par l'utilisateur (`utilisateur_id`, `client_id`, `scope`=`zakati:read` + `offline_access`, `consented_at`, `revoked_at`).
+- **`McpAccessToken`** : jetons `access` et `refresh` hachés en SHA-256 (`grant_id`, `token_hash` unique, `token_type`, `expires_at`, `revoked_at`, `last_used_at`). Rotation obligatoire du `refresh_token` à chaque usage et révocation en cascade avec le grant.
+- **Audit unifié :** chaque appel d'outil MCP écrit une ligne dans `journal_audit` existant, avec `AuditAction.MCP_TOOL_CALL` (ajouté à l'énumération PostgreSQL `audit_action`). Le champ `details` contient uniquement : `tool_name`, `status` (`ok` / `rate_limited` / `denied` / `error`), `grant_id`. Il ne contient **jamais** de montant, de jeton ni de contenu renvoyé.
 
 
 ## 5. Schéma de flux
@@ -85,9 +81,10 @@ flowchart LR
 ```
 ## 6. Décisions techniques
 
-- **SDK :** SDK Python officiel `mcp` (FastMCP), pas de protocole écrit à la
-  main. Ajout à `requirements.txt`, compatibilité avec la version de FastAPI
-  à vérifier avant le développement (`to_verify`).
+- **SDK :** SDK Python officiel `mcp==1.30.0` (`FastMCP`, transport Streamable HTTP) avec `fastapi==0.168.4` (résolu et vérifié le 25/12/2026 via `pip check`).
+- **Flag d'activation :** si `MCP_ENABLED=false`, les routes `/mcp`, `/oauth/*`, `/notifications/mcp*` et `/.well-known/*` ne sont pas montées et renvoient `404`.
+- **Un seul contrôle de vérité (US-054) :** `channel_enabled` dérive exclusivement de l'existence d'au moins un `McpClientGrant` actif (`revoked_at IS NULL`) pour l'utilisateur (aucune duplication d'état dans une autre table).
+- **Préférences par défaut & filtre dynamique (US-054) :** `POST /notifications/mcp/consent` enregistre `users.mcp_preconsent_at` et `users.mcp_default_reminder_types`, hérités automatiquement lors de la création d'un nouveau `McpClientGrant` (avec ajustement possible sur `/oauth/consent`). Chaque grant stocke `allowed_reminder_types` (migration `0007`), relu en direct par `get_upcoming_reminders` à chaque appel sans réémettre de jeton.
 - **Issuer et tunnel :** `MCP_OAUTH_ISSUER` doit être identique à l'URL
   publique du tunnel. Les URLs `trycloudflare.com` changent à chaque
   lancement : mettre à jour `.env` et redémarrer l'API à chaque session.

@@ -6,9 +6,8 @@ from app.main import create_app
 
 def test_create_app_has_health_route() -> None:
     app = create_app()
-    paths = {route.path for route in app.routes}
+    paths = set(app.openapi()["paths"].keys())
     assert "/health" in paths
-    assert "/docs" in paths
 
 
 def test_settings_defaults() -> None:

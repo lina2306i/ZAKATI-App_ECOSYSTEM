@@ -7,6 +7,7 @@ from app.models.calculation import CalculZakat
 from app.models.country_rule import PaysRegle
 from app.models.enums import AssetType, AuditAction, FluxType, UserRole
 from app.models.finance import RevenuDepense
+from app.models.mcp import McpAccessToken, McpClientGrant, McpOAuthClient
 from app.models.notifications import (
     NotificationChannelLink,
     NotificationOutbox,
@@ -31,6 +32,9 @@ __all__ = [
     "InstitutionProfile",
     "InstitutionReceipt",
     "JournalAudit",
+    "McpAccessToken",
+    "McpClientGrant",
+    "McpOAuthClient",
     "NotificationChannelLink",
     "NotificationOutbox",
     "NotificationPreference",
