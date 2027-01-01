@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Match, Mount
 from starlette.types import Scope
 
@@ -64,6 +67,45 @@ def create_app() -> FastAPI:
         if settings.app_env == "production":
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
+
+    def _cors_headers_for(request: Request) -> dict[str, str]:
+        origin = request.headers.get("origin")
+        if origin and (origin in settings.cors_origin_list or "*" in settings.cors_origin_list):
+            return {
+                "Access-Control-Allow-Origin": origin,
+                "Access-Control-Allow-Credentials": "true",
+                "Vary": "Origin",
+            }
+        return {}
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail, "code": f"http_{exc.status_code}", "status": exc.status_code},
+            headers=_cors_headers_for(request),
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"detail": exc.errors(), "code": "validation_error", "status": 422},
+            headers=_cors_headers_for(request),
+        )
+
+    @app.exception_handler(Exception)
+    async def _unhandled_exception_handler(request: Request, _exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "detail": "Erreur interne du serveur. Veuillez réessayer ou vérifier les données envoyées.",
+                "code": "internal_server_error",
+                "status": 500,
+            },
+            headers=_cors_headers_for(request),
+        )
+
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(profile_router)

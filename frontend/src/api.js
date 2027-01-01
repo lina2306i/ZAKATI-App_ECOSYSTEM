@@ -5,6 +5,31 @@ function authHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+async function parseResponseError(response) {
+  let data = null;
+  const text = await response.text();
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { detail: text };
+    }
+  }
+  const detail = data?.detail;
+  const rawMsg =
+    typeof detail === "string"
+      ? detail
+      : Array.isArray(detail)
+        ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+        : "Une erreur est survenue.";
+  const code = data?.code ? ` [${data.code}]` : "";
+  const error = new Error(`HTTP ${response.status}${code} — ${rawMsg}`);
+  error.status = response.status;
+  error.code = data?.code || null;
+  error.data = data;
+  return error;
+}
+
 async function request(path, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -15,30 +40,16 @@ async function request(path, options = {}) {
     },
   });
 
-  let data = null;
-  const text = await response.text();
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = { detail: text };
-    }
-  }
-
   if (!response.ok) {
-    const detail = data?.detail;
-    const message =
-      typeof detail === "string"
-        ? detail
-        : Array.isArray(detail)
-          ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
-          : "Une erreur est survenue.";
-    const error = new Error(message);
-    error.status = response.status;
-    error.data = data;
-    throw error;
+    throw await parseResponseError(response);
   }
-  return data;
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { detail: text };
+  }
 }
 
 export const api = {
@@ -151,9 +162,15 @@ export const api = {
       headers: authHeaders(),
       body: fd,
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data?.detail || "Upload impossible.");
-    return data;
+    if (!response.ok) throw await parseResponseError(response);
+    return response.json();
+  },
+  fetchDocumentPreview: async (docId) => {
+    const response = await fetch(`${API_BASE}/documents/${docId}/preview`, {
+      headers: authHeaders(),
+    });
+    if (!response.ok) throw await parseResponseError(response);
+    return response.blob();
   },
   extractDocument: (docId) =>
     request(`/documents/${docId}/extract`, { method: "POST" }),
@@ -192,8 +209,11 @@ export const api = {
   revokeBankConnection: (id) =>
     request(`/banking/connections/${id}`, { method: "DELETE" }),
   bankingAccounts: () => request("/banking/accounts"),
-  importAccountToZakat: (accountId) =>
-    request(`/banking/accounts/${accountId}/import-to-zakat`, { method: "POST" }),
+  importAccountToZakat: (accountId, body = undefined) =>
+    request(`/banking/accounts/${accountId}/import-to-zakat`, {
+      method: "POST",
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }),
   bankingTransactions: (params = "") =>
     request(`/banking/transactions${params ? `?${params}` : ""}`),
   updateBankTransaction: (id, body) =>
@@ -206,9 +226,8 @@ export const api = {
       headers: authHeaders(),
       body: fd,
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data?.detail || "Import CSV impossible.");
-    return data;
+    if (!response.ok) throw await parseResponseError(response);
+    return response.json();
   },
   oauthConsentDecision: (body) =>
     request("/oauth/authorize/consent", { method: "POST", body: JSON.stringify(body) }),
