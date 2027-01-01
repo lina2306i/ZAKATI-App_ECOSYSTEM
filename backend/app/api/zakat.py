@@ -1,6 +1,5 @@
 from datetime import datetime
 from decimal import Decimal
-from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -14,26 +13,20 @@ from app.models import Actif, CalculZakat, RevenuDepense, User
 from app.models.enums import AuditAction, FluxType
 from app.services.audit import write_audit
 from app.services.pdf_export import build_zakat_summary_pdf
+from app.services.rules_resolver import resolve_rules
 from app.zakat_engine import calculate
-from app.zakat_engine.rules_loader import CountryRuleProfile, load_rule_profile
+from app.zakat_engine.rules_loader import CountryRuleProfile
 
 router = APIRouter(prefix="/zakat", tags=["zakat"])
-
-RULES_DIR = Path(__file__).resolve().parents[2] / "rules"
-
-
-def _load_rules_for_country(country_code: str) -> CountryRuleProfile:
-    cc = country_code.lower()
-    if cc == "tn" and (RULES_DIR / "tunisia.json").exists():
-        return load_rule_profile(RULES_DIR / "tunisia.json")
-    candidate = RULES_DIR / f"{cc}.json"
-    if candidate.exists():
-        return load_rule_profile(candidate)
-    return load_rule_profile(RULES_DIR / "tunisia.json")
 
 
 class CalculateZakatRequest(BaseModel):
     manual_gold_price_per_gram: Decimal | None = Field(default=None, gt=0)
+    hijri_year: int | None = Field(
+        default=None,
+        ge=1400,
+        description="Hijri year for Zakati API rules (e.g. 1447 or 1448). Defaults to settings.",
+    )
 
 
 class ZakatHistoryItem(BaseModel):
@@ -83,8 +76,24 @@ async def calculate_zakat(
         for d in debts_res.scalars().all()
     ]
 
-    rules = _load_rules_for_country(user.pays_residence or "TN")
+    hijri_year = payload.hijri_year if payload else None
+    try:
+        rules = await resolve_rules(user.pays_residence or "TN", hijri_year)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Unable to load Zakat rules from Zakati API or local fallback: {exc}",
+        ) from exc
+
     manual_price = payload.manual_gold_price_per_gram if payload else None
+    if rules.nisab_cash is None and manual_price is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"nisab_cash is null for {rules.country_code} / {rules.hijri_year} AH. "
+                "Provide manual_gold_price_per_gram or wait for an official Nisab update."
+            ),
+        )
 
     result = calculate(
         {"pays_residence": user.pays_residence, "region_etat": user.region_etat},
