@@ -100,6 +100,22 @@ services:
     profiles:
       - full
 
+  metabase:
+    image: metabase/metabase:latest
+    container_name: zakati-metabase
+    ports:
+      - "3000:3000"
+    volumes:
+      - metabase_data:/metabase-data
+    environment:
+      MB_DB_FILE: /metabase-data/metabase.db
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - bi
+
 volumes:
   postgres_data:
   redis_data:
+  metabase_data:

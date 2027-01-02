@@ -29,3 +29,9 @@ redis_data/
 
 # Alembic / local
 *.sqlite3
+
+# ML data & artifacts (gitignored except cards)
+ml/data/*
+!ml/data/data_card.md
+ml/artifacts/*
+!ml/artifacts/model_card.json

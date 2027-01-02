@@ -1,0 +1,13 @@
+---
+description: Règles non négociables pour les Sprints 13 à 16 (BI & ML Zakati)
+globs: ["ml/**/*", "bi/**/*", "backend/app/services/ml/**/*"]
+alwaysApply: false
+---
+
+# Règles ML & BI — Zakati (Sprints 13 à 16)
+
+1. **Zéro calcul de Zakat par le ML :** le ML ne calcule JAMAIS la zakat ; seul `zakat_engine` fait foi. Les cas non tranchés restent `to_validate`.
+2. **Données synthétiques ou consenties :** toute donnée d'entraînement est synthétique (`bi_synth`, `DONNÉES SYNTHÉTIQUES`) ou explicitement consentie par l'utilisateur.
+3. **Model Card & Repli :** tout modèle ML doit disposer d'un `model_card.json` (version, date, hash des données, métriques, limites) et d'un repli déterministe sans ML.
+4. **Validation humaine :** toute sortie ML (catégorie, anomalie, prévision) est une suggestion soumise à validation humaine explicite.
+5. **Reproductibilité & sobriété :** seeds fixes (`--seed 42`), résultats reproductibles ; aucun secret ni donnée réelle dans `ml/` ou dans `ml/notebooks/` ; 100 % gratuit et local.

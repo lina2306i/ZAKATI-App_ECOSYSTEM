@@ -129,6 +129,12 @@ export default function ZakatResult() {
   const hawlDates = details.hawl_due_date
     ? formatGregorianAndHijri(details.hawl_due_date, lang)
     : null;
+  const refGoldPrice = Number(details.gold_price_per_gram || 0);
+  const manualGoldNum = Number(manualGoldPrice || 0);
+  const isManualPriceFar =
+    manualGoldNum > 0 &&
+    refGoldPrice > 0 &&
+    Math.abs(manualGoldNum - refGoldPrice) / refGoldPrice >= 0.3;
 
   return (
     <div className="space-y-6">
@@ -182,6 +188,7 @@ export default function ZakatResult() {
 
       {notice ? <Alert variant="success">{notice}</Alert> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
+      {isManualPriceFar ? <Alert variant="warn">{t.zakat.manualPriceFarWarn}</Alert> : null}
 
       {current ? (
         <div className="grid gap-6 lg:grid-cols-12">

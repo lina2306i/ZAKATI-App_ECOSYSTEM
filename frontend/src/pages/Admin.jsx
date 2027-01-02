@@ -84,9 +84,19 @@ export default function Admin() {
   return (
     <div className="space-y-6">
       <Card className="border-s-4 border-s-gold">
-        <div className="flex items-center gap-2">
-          <Shield className="h-5 w-5 text-gold-text" strokeWidth={1.5} aria-hidden="true" />
-          <h1 className="text-2xl font-semibold text-primary sm:text-3xl">{t.admin.title}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-gold-text" strokeWidth={1.5} aria-hidden="true" />
+            <h1 className="text-2xl font-semibold text-primary sm:text-3xl">{t.admin.title}</h1>
+          </div>
+          <a
+            href="http://localhost:3000"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-[44px] items-center rounded-z border border-primary bg-surface px-4 py-2 text-xs font-medium text-primary hover:bg-cream"
+          >
+            Metabase BI (localhost:3000)
+          </a>
         </div>
         <p className="mt-1 text-sm text-muted">{t.admin.subtitle}</p>
       </Card>

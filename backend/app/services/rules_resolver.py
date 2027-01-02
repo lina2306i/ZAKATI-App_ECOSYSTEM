@@ -13,8 +13,21 @@ from app.zakat_engine.rules_loader import CountryRuleProfile, RuleSource, load_r
 RULES_DIR = Path(__file__).resolve().parents[2] / "rules"
 
 
+_RELIGIOUS_AUTHORITIES: dict[str, str] = {
+    "TN": "Diwan de l'Ifta — Tunisie",
+    "MY": "JAWHAR / Lembaga Zakat",
+    "MA": "Conseil Supérieur des Oulémas",
+    "DZ": "Ministère des Affaires Religieuses",
+    "SA": "ZATCA",
+    "AE": "Zakat Fund UAE",
+    "EG": "Dar al-Ifta — Égypte",
+    "ID": "BAZNAS",
+}
+
+
 def profile_from_api_payload(payload: ZakatiApiCountryPayload) -> CountryRuleProfile:
     mal = payload.zakat_categories.zakat_al_mal
+    cc = payload.country_code.upper()
     sources = [
         RuleSource(
             label=f"Zakati API CDN ({payload.hijri_year} / {payload.country_code})",
@@ -23,11 +36,11 @@ def profile_from_api_payload(payload: ZakatiApiCountryPayload) -> CountryRulePro
         )
     ]
     return CountryRuleProfile(
-        country_code=payload.country_code.upper(),
+        country_code=cc,
         country_name_fr=payload.country_name_en,
         country_name_en=payload.country_name_en,
         hijri_year=payload.hijri_year,
-        authority=f"Zakati API · {payload.country_name_en}",
+        authority=_RELIGIOUS_AUTHORITIES.get(cc, payload.country_name_en),
         school="to_validate",
         currency=payload.currency,
         nisab_gold_grams=mal.nisab_gold_grams,

@@ -76,7 +76,9 @@ def sanitize_json_value(value: Any, *, max_length: int = 1000) -> Any:
 def _looks_binary(raw: bytes) -> bool:
     if not raw:
         return True
-    if any(raw.startswith(prefix) for prefix in BINARY_MAGIC_PREFIXES):
+    if raw.startswith((b"\xff\xd8\xff", b"\x89PNG", b"GIF8", b"PK\x03\x04")):
+        return True
+    if raw.startswith(b"%PDF-"):
         # Check whether readable UTF-8 receipt lines exist (e.g. PDF text stream / test fixture)
         sample = sanitize_text(raw.decode("utf-8", errors="ignore"), max_length=4000)
         readable_tokens = re.findall(r"[A-Za-zÀ-ÿ\u0600-\u06FF]{3,}", sample)
