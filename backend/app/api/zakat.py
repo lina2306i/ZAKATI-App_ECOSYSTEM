@@ -1,5 +1,6 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -9,13 +10,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import client_meta, get_current_user
 from app.db.session import get_db
-from app.models import Actif, CalculZakat, RevenuDepense, User
+from app.models import (
+    Actif,
+    BankAccount,
+    CalculZakat,
+    RevenuDepense,
+    UploadedDocument,
+    User,
+)
 from app.models.enums import AuditAction, FluxType
 from app.services.audit import write_audit
 from app.services.pdf_export import build_zakat_summary_pdf
 from app.services.rules_resolver import resolve_rules
-from app.zakat_engine import calculate
-from app.zakat_engine.rules_loader import CountryRuleProfile
+from app.zakat_engine import LEGAL_DISCLAIMER_FR, calculate
 
 router = APIRouter(prefix="/zakat", tags=["zakat"])
 
@@ -27,6 +34,8 @@ class CalculateZakatRequest(BaseModel):
         ge=1400,
         description="Hijri year for Zakati API rules (e.g. 1447 or 1448). Defaults to settings.",
     )
+    debts_scenario: Literal["conservative", "deduct_short_term"] | None = None
+    jewelry_scenario: Literal["conservative", "include_jewelry"] | None = None
 
 
 class ZakatHistoryItem(BaseModel):
@@ -53,6 +62,7 @@ async def calculate_zakat(
     user: User = Depends(get_current_user),
 ) -> CalculZakat:
     assets_res = await db.execute(select(Actif).where(Actif.utilisateur_id == user.id))
+    assets_rows = list(assets_res.scalars().all())
     assets = [
         {
             "type_actif": a.type_actif.value,
@@ -62,7 +72,7 @@ async def calculate_zakat(
             "soumis_uruf": a.soumis_uruf,
             "date_acquisition": a.date_acquisition,
         }
-        for a in assets_res.scalars().all()
+        for a in assets_rows
     ]
 
     debts_res = await db.execute(
@@ -95,13 +105,57 @@ async def calculate_zakat(
             ),
         )
 
+    debts_scenario = payload.debts_scenario if payload else None
+    jewelry_scenario = payload.jewelry_scenario if payload else None
+
+    effective_rules = rules
+    updates: dict = {}
+    if debts_scenario == "deduct_short_term":
+        updates["debts_deductible_rule"] = "deduct_short_term"
+    elif debts_scenario == "conservative":
+        updates["debts_deductible_rule"] = "conservative"
+    if jewelry_scenario == "include_jewelry":
+        updates["jewelry_worn_rule"] = "uruf_excess"
+        updates["jewelry_uruf_grams"] = 0
+    elif jewelry_scenario == "conservative":
+        updates["jewelry_worn_rule"] = "conservative"
+    if updates:
+        effective_rules = rules.model_copy(update=updates)
+
     result = calculate(
         {"pays_residence": user.pays_residence, "region_etat": user.region_etat},
         assets,
-        rules,
+        effective_rules,
         debts=debts,
         manual_gold_price_per_gram=manual_price,
     )
+
+    hawl_dates = [
+        a.date_acquisition + timedelta(days=rules.hawl_days)
+        for a in assets_rows
+        if a.date_acquisition is not None and a.type_actif.value in {"cash", "bank", "savings"}
+    ]
+    hawl_due_date = min(hawl_dates).isoformat() if hawl_dates else None
+
+    selected_scenario_label = None
+    if debts_scenario or jewelry_scenario:
+        if debts_scenario == "deduct_short_term" or jewelry_scenario == "include_jewelry":
+            selected_scenario_label = "Scénario alternatif"
+        else:
+            selected_scenario_label = "Scénario conservateur"
+
+    user_curr = (user.devise_preferee or result.currency or "TND").upper()
+    unresolved_currencies: list[str] = []
+    for a in assets_rows:
+        u = (a.unite or "").strip().upper()
+        if u and u not in {user_curr, "G", "GRAMME", "GRAMMES"} and u not in unresolved_currencies:
+            unresolved_currencies.append(u)
+
+    docs_res = await db.execute(select(UploadedDocument).where(UploadedDocument.utilisateur_id == user.id))
+    ocr_validated_count = sum(1 for d in docs_res.scalars().all() if d.status == "validated")
+
+    bank_res = await db.execute(select(BankAccount).where(BankAccount.utilisateur_id == user.id))
+    bank_imported_count = sum(1 for b in bank_res.scalars().all() if b.zakat_imported)
 
     details = {
         "authority": result.authority,
@@ -109,8 +163,12 @@ async def calculate_zakat(
         "is_eligible": result.is_eligible,
         "nisab_gold_grams": str(result.nisab_gold_grams),
         "nisab_cash": str(result.nisab_cash),
+        "official_nisab_cash": str(rules.nisab_cash) if rules.nisab_cash is not None else None,
+        "nisab_cash_derived_from_manual_price": result.nisab_cash_derived_from_manual_price,
         "gold_price_per_gram": str(result.gold_price_per_gram),
-        "gold_price_source": result.gold_price_source,
+        "gold_price_used": str(result.gold_price_per_gram),
+        "gold_price_source": "manual" if manual_price is not None else result.gold_price_source,
+        "gold_price_last_updated": rules.last_updated,
         "gold_stored_pure_grams": str(result.gold_stored_pure_grams),
         "gold_stored_value": str(result.gold_stored_value),
         "gold_worn_pure_grams": str(result.gold_worn_pure_grams),
@@ -118,6 +176,14 @@ async def calculate_zakat(
         "liquid_assets_pending_hawl": str(result.liquid_assets_pending_hawl),
         "short_term_debts": str(result.short_term_debts),
         "to_validate_fields": result.to_validate_fields,
+        "snapshot_status": "to_validate" if result.to_validate_fields else "snapshot",
+        "debts_scenario": debts_scenario,
+        "jewelry_scenario": jewelry_scenario,
+        "selected_scenario": selected_scenario_label,
+        "hawl_due_date": hawl_due_date,
+        "ocr_imported_count": ocr_validated_count,
+        "bank_accounts_imported_count": bank_imported_count,
+        "unresolved_currency_alerts": unresolved_currencies,
         "scenarios": [
             {
                 "name": s.name,
@@ -204,28 +270,36 @@ async def export_zakat_pdf(
 
     d = calc.details_calcul or {}
     currency = d.get("currency", "TND")
+    selected_sc = d.get("selected_scenario") or "Par défaut (conservateur)"
+    to_val_fields = d.get("to_validate_fields") or []
+    to_val_status = (
+        f"Arbitré ({selected_sc})"
+        if d.get("selected_scenario")
+        else (", ".join(to_val_fields) if to_val_fields else "Aucun point en attente")
+    )
     lines = [
         "ZAKATI - Recapitulatif officiel de calcul de Zakat",
+        f"Snapshot ID : {str(calc.id)[:8]}",
         f"Utilisateur : {user.nom} ({user.email})",
         f"Pays / Annee hegire : {calc.code_pays} / {calc.annee_hegire} H",
         f"Autorite : {d.get('authority', '')}",
         f"Date du calcul : {calc.date_calcul.strftime('%Y-%m-%d %H:%M')}",
+        f"Prix de l'or : {d.get('gold_price_per_gram', '')} {currency}/g ({d.get('gold_price_source', '')}, maj {d.get('gold_price_last_updated', '')})",
         "------------------------------------------------------------",
         f"Assiette brute : {calc.assiette_brute} {currency}",
         f"Deductions : {calc.deductions_totales} {currency}",
         f"Assiette nette : {calc.assiette_nette} {currency}",
         f"Nisab (or / monetaire) : {d.get('nisab_gold_grams', 85)} g / {d.get('nisab_cash', '')} {currency}",
         f"Taux applique : {calc.taux_applique}%",
+        f"Scenario retenu : {selected_sc}",
+        f"Statut des points a valider : {to_val_status}",
         f"MONTANT ZAKAT ESTIME : {calc.montant_zakat_total} {currency}",
         "------------------------------------------------------------",
         "Etapes :",
         *[f"- {s}" for s in d.get("steps", [])],
         "------------------------------------------------------------",
         f"Source : {d.get('source_url', '')}",
-        d.get(
-            "legal_disclaimer",
-            "Estimation d'aide a la decision. Ne remplace pas l'avis d'un mufti.",
-        ),
+        d.get("legal_disclaimer", LEGAL_DISCLAIMER_FR),
     ]
     pdf_bytes = build_zakat_summary_pdf(lines)
     return Response(
@@ -247,6 +321,7 @@ async def get_dashboard_summary(
     total_debts = sum((f.montant for f in fluxes if f.type_flux == FluxType.DETTE), Decimal("0.000"))
 
     assets_res = await db.execute(select(Actif).where(Actif.utilisateur_id == user.id))
+    assets_rows = list(assets_res.scalars().all())
     assets = [
         {
             "type_actif": a.type_actif.value,
@@ -256,14 +331,14 @@ async def get_dashboard_summary(
             "soumis_uruf": a.soumis_uruf,
             "date_acquisition": a.date_acquisition,
         }
-        for a in assets_res.scalars().all()
+        for a in assets_rows
     ]
     debts = [
         {"montant": f.montant, "due_within_hawl": f.est_deductible}
         for f in fluxes
         if f.type_flux == FluxType.DETTE
     ]
-    rules = _load_rules_for_country(user.pays_residence or "TN")
+    rules = await resolve_rules(user.pays_residence or "TN")
     calc = calculate(
         {"pays_residence": user.pays_residence},
         assets,

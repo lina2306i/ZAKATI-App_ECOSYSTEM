@@ -221,12 +221,21 @@ async def bridge_account_to_zakat(
     acc_curr = (account.currency or user_curr).upper()
     final_amount = account.balance
     target_currency = acc_curr
+    included_in_totals = True
+    currency_converted = True
 
     if acc_curr != user_curr and currency_action == "convert":
         if not exchange_rate or exchange_rate <= 0 or not rate_date or not (rate_source or "").strip():
             raise ValueError("Taux de change, date et source obligatoires pour convertir la devise.")
         final_amount = (account.balance * exchange_rate).quantize(Decimal("0.001"))
         target_currency = user_curr
+        included_in_totals = True
+        currency_converted = True
+    elif acc_curr != user_curr and currency_action == "keep_original":
+        # Keep original currency — never silently treat/sum as TND
+        target_currency = acc_curr
+        included_in_totals = False
+        currency_converted = False
 
     if acc_curr != user_curr:
         await write_audit(
@@ -265,18 +274,22 @@ async def bridge_account_to_zakat(
             "montant": str(debt.montant),
             "currency": target_currency,
             "currency_action": currency_action,
+            "included_in_totals": included_in_totals,
+            "currency_converted": currency_converted,
         }
 
     asset_type = AssetType.SAVINGS if account.account_type == "savings" else AssetType.BANK
     asset = Actif(
         utilisateur_id=user.id,
         type_actif=asset_type,
-        precision_sous_type=account.name,
+        precision_sous_type=account.name if currency_converted else f"{account.name}|unconverted",
         unite=target_currency,
         valeur_monetaire=final_amount,
         soumis_uruf=False,
         date_acquisition=None,
     )
+    # Non-persisted flag for callers/tests; engine also keys off unite != user currency
+    asset.currency_converted = currency_converted  # type: ignore[attr-defined]
     db.add(asset)
     account.zakat_imported = True
     await db.commit()
@@ -288,4 +301,6 @@ async def bridge_account_to_zakat(
         "valeur_monetaire": str(asset.valeur_monetaire),
         "currency": target_currency,
         "currency_action": currency_action,
+        "included_in_totals": included_in_totals,
+        "currency_converted": currency_converted,
     }
