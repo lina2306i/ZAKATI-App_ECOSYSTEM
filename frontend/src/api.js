@@ -86,7 +86,7 @@ export const api = {
     const response = await fetch(`${API_BASE}/zakat/history/${calcId}/pdf`, {
       headers: authHeaders(),
     });
-    if (!response.ok) throw new Error("Export PDF impossible.");
+    if (!response.ok) throw await parseResponseError(response);
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

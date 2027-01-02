@@ -115,6 +115,7 @@ class ZakatCalculationResult:
     steps: list[str] = field(default_factory=list)
     source_url: str = ""
     legal_disclaimer: str = LEGAL_DISCLAIMER_FR
+    nisab_cash_derived_from_manual_price: bool = False
 
 
 def calculate(
@@ -134,9 +135,9 @@ def calculate(
 
     gold_res = resolve_gold_price_per_gram(rules, manual_gold_price_per_gram)
     nisab_cash = (
-        _q3(Decimal(str(rules.nisab_cash)))
-        if rules.nisab_cash is not None
-        else _q3(nisab_gold_g * gold_res.price_per_gram)
+        _q3(nisab_gold_g * gold_res.price_per_gram)
+        if (gold_res.is_manual or rules.nisab_cash is None)
+        else _q3(Decimal(str(rules.nisab_cash)))
     )
 
     gold_stored_g = Decimal("0.000")
@@ -153,6 +154,14 @@ def calculate(
             w = Decimal(str(asset.get("quantite_ou_poids") or 0))
             gold_worn_g += pure_gold_grams(w, asset.get("precision_sous_type"))
         elif atype in {"cash", "bank", "savings"}:
+            # Exclude foreign-currency lines until explicitly converted to rules.currency
+            unite = str(asset.get("unite") or rules.currency).upper()
+            converted = asset.get("currency_converted")
+            if converted is False or (
+                unite in {"EUR", "USD", "SAR", "AED", "MAD", "DZD", "MYR", "GBP", "CHF"}
+                and unite != str(rules.currency).upper()
+            ):
+                continue
             val = Decimal(str(asset.get("valeur_monetaire") or 0))
             acq = asset.get("date_acquisition")
             if isinstance(acq, str) and acq:
@@ -276,4 +285,5 @@ def calculate(
         scenarios=scenarios,
         steps=steps,
         source_url=rules.sources[0].url if rules.sources else "",
+        nisab_cash_derived_from_manual_price=gold_res.is_manual,
     )

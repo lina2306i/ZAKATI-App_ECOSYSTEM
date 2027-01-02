@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-import redis.asyncio as aioredis
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
@@ -135,6 +134,8 @@ class ZakatiApiClient:
 
 
 async def create_default_client() -> ZakatiApiClient:
+    import redis.asyncio as aioredis
+
     settings = get_settings()
     redis_client = aioredis.from_url(settings.redis_url, decode_responses=True)
     return ZakatiApiClient(redis_client=redis_client)

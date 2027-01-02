@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +14,7 @@ from app.models import RevenuDepense, UploadedDocument, User
 from app.models.enums import AuditAction, FluxType
 from app.services.audit import write_audit
 from app.services.doc_crypto import decrypt_document_bytes, encrypt_document_bytes
+from app.services.i18n_labels import localize_payload, translate_label
 from app.services.ocr_service import extract_receipt_fields, sanitize_json_value, sanitize_text
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -185,6 +186,7 @@ async def extract_document_ocr(
     doc_id: UUID,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
+    accept_language: str | None = Header(default="fr"),
 ) -> dict:
     """US-043: Run sanitized OCR extraction without persisting any financial entry."""
     res = await db.execute(
@@ -214,14 +216,23 @@ async def extract_document_ocr(
     detected_currency = (extracted.get("detected_currency") or "").upper() or None
     currency_mismatch = bool(detected_currency and detected_currency != user_currency)
 
-    return {
-        "id": str(doc.id),
-        "status": doc.status,
-        "extracted_data": extracted,
-        "potential_duplicates": dups,
-        "currency_mismatch": currency_mismatch,
-        "user_currency": user_currency,
-    }
+    lang = (accept_language or "fr").split(",")[0].strip()
+    return localize_payload(
+        {
+            "id": str(doc.id),
+            "status": doc.status,
+            "extracted_data": extracted,
+            "potential_duplicates": dups,
+            "currency_mismatch": currency_mismatch,
+            "user_currency": user_currency,
+            "message": translate_label(
+                "document_status",
+                str(doc.status),
+                lang,
+            ),
+        },
+        lang=lang,
+    )
 
 
 @router.post("/{doc_id}/validate", status_code=status.HTTP_201_CREATED)
@@ -247,31 +258,42 @@ async def validate_and_import_document(
     final_amount = payload.montant
     currency_note = ""
 
+    included_in_totals = True
+    stored_currency = user_currency
+
     if detected_curr and detected_curr != user_currency:
         if payload.currency_action == "convert":
             if not payload.exchange_rate or not payload.rate_date or not (payload.rate_source or "").strip():
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="Taux de change, date et source obligatoires pour convertir la devise.",
+                    detail=translate_label("error", "currency_conversion_required_fields", "fr"),
                 )
             final_amount = (payload.montant * payload.exchange_rate).quantize(Decimal("0.001"))
             currency_note = (
                 f" [Conv {payload.montant} {detected_curr} -> {final_amount} {user_currency}"
                 f" @ {payload.exchange_rate} ({payload.rate_date}, {sanitize_text(payload.rate_source or '', max_length=60)})]"
             )
+            stored_currency = user_currency
+            included_in_totals = True
         else:
-            currency_note = f" [Devise origine: {detected_curr}]"
+            # keep_original: store foreign currency explicitly — never treat/sum as TND
+            currency_note = f" [PENDING_FX:{detected_curr}]"
+            stored_currency = detected_curr
+            included_in_totals = False
 
     flux_type = FluxType.DEPENSE if payload.type_flux == "depense" else FluxType.REVENU
     base_notes = sanitize_text(payload.notes or f"Import OCR ({doc.filename})", max_length=400)
+    categorie = sanitize_text(payload.categorie, max_length=100)
+    if not included_in_totals:
+        categorie = f"pending_fx:{categorie}"[:100]
     entry = RevenuDepense(
         utilisateur_id=user.id,
         type_flux=flux_type,
-        categorie=sanitize_text(payload.categorie, max_length=100),
+        categorie=categorie,
         montant=final_amount,
         est_deductible=payload.est_deductible if flux_type == FluxType.DEPENSE else False,
         date_operation=payload.date_operation,
-        notes=f"{base_notes}{currency_note}"[:500],
+        notes=f"{base_notes}{currency_note} [CCY:{stored_currency}]"[:500],
     )
     db.add(entry)
     doc.status = "validated"
@@ -287,6 +309,8 @@ async def validate_and_import_document(
                 "detected_currency": detected_curr,
                 "user_currency": user_currency,
                 "currency_action": payload.currency_action,
+                "stored_currency": stored_currency,
+                "included_in_totals": included_in_totals,
                 "exchange_rate": str(payload.exchange_rate) if payload.exchange_rate else None,
                 "rate_date": payload.rate_date.isoformat() if payload.rate_date else None,
                 "rate_source": sanitize_text(payload.rate_source or "", max_length=80) or None,
@@ -304,4 +328,6 @@ async def validate_and_import_document(
         "montant": str(entry.montant),
         "currency_action": payload.currency_action,
         "detected_currency": detected_curr,
+        "stored_currency": stored_currency,
+        "included_in_totals": included_in_totals,
     }

@@ -174,11 +174,18 @@ def extract_receipt_fields(raw: bytes, filename: str = "") -> dict:
                     commercant = ln
                     commercant_conf = 0.76
                     break
-    if not commercant and safe_filename:
+    # Never invent merchant / amount / currency from filename when there is no text layer
+    if not is_binary_unreadable and not commercant and safe_filename:
         stem = safe_filename.rsplit(".", 1)[0]
         if stem and stem.upper() not in {"PNG", "JPG", "JPEG", "PDF"}:
             commercant = sanitize_text(stem, max_length=60)
             commercant_conf = 0.40
+
+    if is_binary_unreadable:
+        commercant = None
+        commercant_conf = 0.0
+        montant = None
+        montant_conf = 0.0
 
     detected_currency = _detect_currency(text) if not is_binary_unreadable else None
     missing_fields = []

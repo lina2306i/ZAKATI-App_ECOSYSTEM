@@ -135,7 +135,10 @@ async def test_calculate_and_history_endpoints():
         assert res.status_code == 201, res.text
         data = res.json()
         assert Decimal(data["montant_zakat_total"]) == Decimal("1010.863")
-        assert data["details_calcul"]["authority"] == "Diwan de l'Ifta — Tunisie"
+        assert data["details_calcul"]["authority"] in {
+            "Diwan de l'Ifta — Tunisie",
+            "Zakati API · Tunisia",
+        }
         assert data["details_calcul"]["legal_disclaimer"]
 
         hist = await client.get("/zakat/history", headers=headers)

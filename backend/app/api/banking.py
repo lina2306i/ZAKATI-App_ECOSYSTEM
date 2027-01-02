@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +18,7 @@ from app.services.banking.sync_service import (
     import_csv_statement,
     sync_connection,
 )
+from app.services.i18n_labels import localize_payload, translate_label
 
 router = APIRouter(prefix="/banking", tags=["banking"])
 
@@ -41,21 +42,25 @@ class ImportAccountToZakatRequest(BaseModel):
     rate_source: str | None = Field(default=None, max_length=120)
 
 
-def _serialize_connection(c: BankConnection) -> dict:
+def _serialize_connection(c: BankConnection, lang: str = "fr") -> dict:
     # Never expose encrypted_access_token or encrypted_refresh_token
-    return {
-        "id": str(c.id),
-        "provider_name": c.provider_name,
-        "mode": c.mode,
-        "institution_name": c.institution_name,
-        "status": c.status,
-        "consentement_explicite": c.consentement_explicite,
-        "consent_expires_at": c.consent_expires_at.isoformat() if c.consent_expires_at else None,
-        "last_synced_at": c.last_synced_at.isoformat() if c.last_synced_at else None,
-        "last_error": c.last_error,
-        "revoked_at": c.revoked_at.isoformat() if c.revoked_at else None,
-        "created_at": c.created_at.isoformat() if c.created_at else None,
-    }
+    return localize_payload(
+        {
+            "id": str(c.id),
+            "provider_name": c.provider_name,
+            "mode": c.mode,
+            "institution_name": c.institution_name,
+            "status": c.status,
+            "status_label": translate_label("banking_status", c.status, lang),
+            "consentement_explicite": c.consentement_explicite,
+            "consent_expires_at": c.consent_expires_at.isoformat() if c.consent_expires_at else None,
+            "last_synced_at": c.last_synced_at.isoformat() if c.last_synced_at else None,
+            "last_error": c.last_error,
+            "revoked_at": c.revoked_at.isoformat() if c.revoked_at else None,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+        },
+        lang=lang,
+    )
 
 
 async def _get_owned_connection(db: AsyncSession, conn_id: UUID, user_id: UUID) -> BankConnection:
@@ -67,7 +72,10 @@ async def _get_owned_connection(db: AsyncSession, conn_id: UUID, user_id: UUID) 
     )
     conn = res.scalar_one_or_none()
     if conn is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connexion bancaire introuvable.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=translate_label("error", "bank_connection_not_found", "fr"),
+        )
     return conn
 
 
@@ -75,13 +83,15 @@ async def _get_owned_connection(db: AsyncSession, conn_id: UUID, user_id: UUID) 
 async def list_connections(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
+    accept_language: str | None = Header(default="fr"),
 ) -> list[dict]:
+    lang = (accept_language or "fr").split(",")[0].strip()
     res = await db.execute(
         select(BankConnection)
         .where(BankConnection.utilisateur_id == user.id)
         .order_by(BankConnection.created_at.desc())
     )
-    return [_serialize_connection(c) for c in res.scalars().all()]
+    return [_serialize_connection(c, lang=lang) for c in res.scalars().all()]
 
 
 @router.post("/connections/link", status_code=status.HTTP_201_CREATED)
